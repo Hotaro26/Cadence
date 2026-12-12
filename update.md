@@ -47,3 +47,12 @@ Cadence does not require constant weekly patches, but because it interfaces with
   - `androidx.webkit` (WebView `MULTI_PROFILE`, `USER_AGENT_METADATA`, `REQUESTED_WITH_HEADER_ALLOW_LIST`)
   - `OkHttp` / `Cronet` / `RustAudioTransport`
   - Compose & Material 3 libraries
+
+## 7. GitHub Release Asset Naming (In-App Updater)
+- **File:** `base/app/src/main/java/com/music/spotui/data/api/UpdateChecker.kt`
+- For one-tap **in-app download & install** to work, GitHub release assets must be named:
+  - `Cadence-<version>-ARMv8.apk` (`arm64-v8a`)
+  - `Cadence-<version>-ARMv7.apk` (`armeabi-v7a`)
+  - *(For beta releases: `Cadence-Beta-<version>-ARMv8.apk` / `ARMv7.apk`)*
+- Gradle's `:app:releaseApks` task (or manual rename from `app-arm64-v8a-release.apk` / `app-armeabi-v7a-release.apk`) produces these exact filenames.
+
