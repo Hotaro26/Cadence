@@ -41,8 +41,8 @@ class MyspotiApplication : Application() {
             override suspend fun search(query: String): List<MediaBrowserCompat.MediaItem> = AutoBrowser.search(query)
         }
         PlaybackService.smallIconProvider = {
-            if (com.music.spotui.data.preferences.SpotifyBrandingPref.on) R.drawable.msp_ic_notification_spotify
-            else R.drawable.msp_ic_notification
+            if (com.music.spotui.data.preferences.SpotifyBrandingPref.on) app.myspoti.engine.R.drawable.msp_ic_notification_spotify
+            else app.myspoti.engine.R.drawable.msp_ic_notification
         }
         // The report's header: the extensions installed, with their versions.
         app.myspoti.host.android.DiagnosticReport.headerExtras = {
