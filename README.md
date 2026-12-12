@@ -87,7 +87,7 @@ Instead of playing audio inside a heavy browser wrapper, Cadence pairs an authen
     <tr>
       <td align="center"><img src="screenshots/4_settings.png" width="210" alt="Settings" /></td>
       <td align="center"><img src="screenshots/5_media_card.png" width="210" alt="Media Card" /></td>
-      <td align="center"></td>
+      <td align="center"><img src="screenshots/6_lockscreen_media.png" width="210" alt="Lockscreen Media Player" /></td>
     </tr>
   </table>
 </div>
