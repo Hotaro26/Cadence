@@ -257,7 +257,12 @@ object NativeAudio : app.myspoti.spotify.AccountAudio, app.myspoti.spotify.sync.
     }
     private const val FOREGROUND_MS = 2_000L
     private const val LOAD_WAIT_MS = 6_000L
-    override suspend fun seek(positionMs: Long) { queuedSteps.set(0); engine?.seekTo(positionMs) }
+    override suspend fun seek(positionMs: Long) {
+        kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+            while (skipInFlight) kotlinx.coroutines.delay(30)
+        }
+        engine?.seekTo(positionMs)
+    }
     override suspend fun setSpeed(speed: Double) { commandAtMs = System.currentTimeMillis(); ready().setSpeed(speed) }
     override suspend fun next() { commandAtMs = System.currentTimeMillis(); ready().skipNext() }
     override suspend fun previous() { commandAtMs = System.currentTimeMillis(); ready().previous() }
@@ -277,9 +282,8 @@ object NativeAudio : app.myspoti.spotify.AccountAudio, app.myspoti.spotify.sync.
 
     private val queuedSteps = java.util.concurrent.atomic.AtomicInteger(0)
     private val lastNextTap = java.util.concurrent.atomic.AtomicLong(0)
-    // A burst on the phone can include a >220 ms gap even during continuous tapping.
-    private const val NEXT_QUIET_MS = 320L
-    private const val NEXT_BATCH_MAX_MS = 2_000L
+    private const val NEXT_QUIET_MS = 140L
+    private const val NEXT_BATCH_MAX_MS = 900L
 
     private fun forwardQueue(queue: app.myspoti.api.Queue?): NativeEngine.ForwardQueue? {
         val current = queue?.current ?: return null
@@ -289,7 +293,7 @@ object NativeAudio : app.myspoti.spotify.AccountAudio, app.myspoti.spotify.sync.
 
     private suspend fun collectSteps(): Int {
         val deadline = android.os.SystemClock.elapsedRealtime() + NEXT_BATCH_MAX_MS
-        while (queuedSteps.get() > 0) {
+        while (queuedSteps.get() != 0) {
             val now = android.os.SystemClock.elapsedRealtime()
             val wait = minOf(lastNextTap.get() + NEXT_QUIET_MS, deadline) - now
             if (wait <= 0) break
@@ -308,6 +312,7 @@ object NativeAudio : app.myspoti.spotify.AccountAudio, app.myspoti.spotify.sync.
     }
 
     fun skipPrevQueued() {
+        lastNextTap.set(android.os.SystemClock.elapsedRealtime())
         val cur = queuedSteps.get()
         if (cur > 0) {
             queuedSteps.decrementAndGet()

@@ -178,7 +178,7 @@ object SongPlayer {
      */
     private fun reconcile() {
         // A command still on its way: its own end puts the screen right (see [transport]).
-        fun leftAlone() = !acceptsSessionUpdates() || LocalPlayer.active.value || transportsInFlight.get() > 0 || pendingTrackId != null
+        fun leftAlone() = !acceptsSessionUpdates() || LocalPlayer.active.value || transportsInFlight.get() > 0 || pendingTrackId != null || NativeAudio.skipInFlight
         if (leftAlone()) return
         scope.launch {
             // Read again first: the page's last push can be lost on the way (its events buffer
@@ -3275,11 +3275,12 @@ object SongPlayer {
             kotlinx.coroutines.delay(65)
             if (seq != seekSeq) return@launch
             kotlinx.coroutines.withTimeoutOrNull(4_000L) {
-                while ((pendingTrackId != null || pendingItemUri != null || transportsInFlight.get() > 0) && seq == seekSeq) {
+                while ((pendingTrackId != null || pendingItemUri != null || transportsInFlight.get() > 0 || NativeAudio.skipInFlight) && seq == seekSeq) {
                     kotlinx.coroutines.delay(40)
                 }
             }
             if (seq != seekSeq) return@launch
+            seekUri = _nowPlaying.value.uri.ifBlank { seekUri }
             try {
                 repeat(2) { attempt ->
                     if (seq != seekSeq) return@launch
