@@ -61,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.asImageBitmap
 import com.music.spotui.ui.components.pressable
 import com.music.spotui.ui.components.titleMarquee
 import kotlinx.coroutines.launch
@@ -256,14 +257,14 @@ fun PlayerScreen(navController: NavController) {
                     classicSlideAlpha.snapTo(1f)
                     classicSlideX.snapTo(0f)
                     launch {
-                        classicSlideAlpha.animateTo(0.25f, androidx.compose.animation.core.tween(160, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        classicSlideAlpha.animateTo(0.65f, androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                     }
-                    classicSlideX.animateTo(dir * 0.85f, androidx.compose.animation.core.tween(190, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                    classicSlideX.snapTo(-dir * 0.55f)
+                    classicSlideX.animateTo(dir * 0.35f, androidx.compose.animation.core.tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    classicSlideX.snapTo(-dir * 0.25f)
                     launch {
-                        classicSlideAlpha.animateTo(1f, androidx.compose.animation.core.tween(190, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        classicSlideAlpha.animateTo(1f, androidx.compose.animation.core.tween(140, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                     }
-                    classicSlideX.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 460f))
+                    classicSlideX.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 520f))
                 }
             }
         }
@@ -566,6 +567,7 @@ fun PlayerScreen(navController: NavController) {
                     .filter { it.isNotBlank() }
                     .forEach { url ->
                         com.bumptech.glide.Glide.with(context)
+                            .asBitmap()
                             .load(app.myspoti.host.android.Covers.large(url))
                             .preload()
                     }
@@ -589,24 +591,53 @@ fun PlayerScreen(navController: NavController) {
                     else -> null
                 } ?: songCoverUri
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                    GlideImage(
-                        modifier = (if (immersive) Modifier.fillMaxSize()
-                            // Normal layout keeps the inset, rounded cover.
-                            else Modifier.padding(horizontal = coverInset).aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
-                            .graphicsLayer {
-                                val shown = 1f - canvasProgress.value
-                                val slideFrac = if (page == 1) classicSlideX.value else 0f
-                                val slideAlpha = if (page == 1) classicSlideAlpha.value else 1f
-                                alpha = shown * slideAlpha
-                                translationX = slideFrac * size.width
-                                rotationZ = slideFrac * 4.5f
-                                val beat = if (page == 1) 1f + 0.025f * (mixPulse?.level() ?: 0f) else 1f
-                                val grow = (1f + (1f - shown) * 0.06f) * beat * (1f - 0.06f * kotlin.math.abs(slideFrac))
-                                scaleX = grow; scaleY = grow
-                            }.artworkLoop(page == 1 && songPlayingState && !audioBuffering && !canvasOn && !showLyrics && !adPlaying),
-                        model = app.myspoti.host.android.Covers.large(cover),
-                        contentScale = ContentScale.Crop,
-                        contentDescription = "")
+                    val artworkMod = (if (immersive) Modifier.fillMaxSize()
+                        // Normal layout keeps the inset, rounded cover.
+                        else Modifier.padding(horizontal = coverInset).aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
+                        .graphicsLayer {
+                            val shown = 1f - canvasProgress.value
+                            val slideFrac = if (page == 1) classicSlideX.value else 0f
+                            val slideAlpha = if (page == 1) classicSlideAlpha.value else 1f
+                            alpha = shown * slideAlpha
+                            translationX = slideFrac * size.width
+                            rotationZ = slideFrac * 4.5f
+                            val beat = if (page == 1) 1f + 0.025f * (mixPulse?.level() ?: 0f) else 1f
+                            val grow = (1f + (1f - shown) * 0.06f) * beat * (1f - 0.06f * kotlin.math.abs(slideFrac))
+                            scaleX = grow; scaleY = grow
+                        }.artworkLoop(page == 1 && songPlayingState && !audioBuffering && !canvasOn && !showLyrics && !adPlaying)
+                    val largeCoverUrl = app.myspoti.host.android.Covers.large(cover)
+                    var heldBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+                    androidx.compose.runtime.DisposableEffect(largeCoverUrl) {
+                        val req = com.bumptech.glide.Glide.with(context)
+                            .asBitmap()
+                            .load(largeCoverUrl)
+                            .into(object : com.bumptech.glide.request.target.CustomTarget<android.graphics.Bitmap>() {
+                                override fun onResourceReady(
+                                    resource: android.graphics.Bitmap,
+                                    transition: com.bumptech.glide.request.transition.Transition<in android.graphics.Bitmap>?,
+                                ) {
+                                    heldBitmap = resource.asImageBitmap()
+                                }
+                                override fun onLoadCleared(placeholder: android.graphics.drawable.Drawable?) {}
+                            })
+                        onDispose { com.bumptech.glide.Glide.with(context).clear(req) }
+                    }
+                    val bmp = heldBitmap
+                    if (bmp != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = bmp,
+                            contentDescription = "",
+                            contentScale = ContentScale.Crop,
+                            modifier = artworkMod,
+                        )
+                    } else {
+                        GlideImage(
+                            modifier = artworkMod,
+                            model = largeCoverUrl,
+                            contentScale = ContentScale.Crop,
+                            contentDescription = "",
+                        )
+                    }
                     // The song a crossfade fades out, dissolving into this one.
                     if (page == 1) com.music.spotui.ui.components.SongBlendCover(
                         blend,
@@ -1177,10 +1208,10 @@ fun PlayerInfo(
         val textAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
         var shownTitle by remember { mutableStateOf(songTitle) }
         LaunchedEffect(songTitle) {
-            if (songTitle == shownTitle) return@LaunchedEffect
+            if (songTitle == shownTitle || songTitle.isBlank()) return@LaunchedEffect
             shownTitle = songTitle
-            textAlpha.snapTo(0f)
-            textAlpha.animateTo(1f, androidx.compose.animation.core.tween(200))
+            textAlpha.snapTo(0.55f)
+            textAlpha.animateTo(1f, androidx.compose.animation.core.tween(140))
         }
         Column(modifier = Modifier.weight(1f).padding(end = 6.dp).graphicsLayer { alpha = textAlpha.value * wordsAlpha() }) {
             Text(
