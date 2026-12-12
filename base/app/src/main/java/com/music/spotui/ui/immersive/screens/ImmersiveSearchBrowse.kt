@@ -55,9 +55,8 @@ internal data class BrowseTile(val key: String, val title: String, val color: Co
 @Composable
 internal fun rememberBrowseTiles(): List<BrowseTile> {
     val newReleases = stringResource(R.string.browse_new_releases)
-    val tiles by produceState(initialValue = emptyList<BrowseTile>()) {
-        val categories = runCatching { MyspotiRuntime.api.home.categories() }.getOrDefault(emptyList())
-        value = listOf(BrowseTile(ImmersiveNewReleasesGenre, newReleases, Color(0xFFE8115B), "")) +
+    fun toTiles(categories: List<app.myspoti.api.Category>): List<BrowseTile> =
+        listOf(BrowseTile(ImmersiveNewReleasesGenre, newReleases, Color(0xFFE8115B), "")) +
             categories
                 .filter { Features.PODCASTS || !it.title.contains("odcast", ignoreCase = true) }
                 .map { c ->
@@ -65,6 +64,13 @@ internal fun rememberBrowseTiles(): List<BrowseTile> {
                         .getOrDefault(Color(0xFF333333))
                     BrowseTile(c.uri, c.title, color, c.images.firstOrNull()?.url.orEmpty())
                 }
+    val initial = remember(newReleases) {
+        com.music.spotui.data.api.SessionScreenCache.cachedCategories?.let(::toTiles) ?: emptyList()
+    }
+    val tiles by produceState(initialValue = initial, newReleases) {
+        if (com.music.spotui.data.api.SessionScreenCache.cachedCategories == null) {
+            value = toTiles(com.music.spotui.data.api.SessionScreenCache.categories())
+        }
     }
     return tiles
 }

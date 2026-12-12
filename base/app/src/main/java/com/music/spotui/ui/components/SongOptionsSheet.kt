@@ -423,9 +423,13 @@ private fun MenuRow(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreditsSheet(song: SongsModel, onDismiss: () -> Unit) {
-    val credits by androidx.compose.runtime.produceState<app.myspoti.api.Credits?>(null, song.spotifyTrackId) {
-        value = runCatching { app.myspoti.host.android.MyspotiRuntime.api.extras.credits("spotify:track:${song.spotifyTrackId}") }
-            .getOrDefault(app.myspoti.api.Credits(emptyList()))
+    val initialCredits = androidx.compose.runtime.remember(song.spotifyTrackId) {
+        com.music.spotui.data.api.SessionScreenCache.cachedCredits(song.spotifyTrackId)
+    }
+    val credits by androidx.compose.runtime.produceState<app.myspoti.api.Credits?>(initialCredits, song.spotifyTrackId) {
+        if (initialCredits == null) {
+            value = com.music.spotui.data.api.SessionScreenCache.credits(song.spotifyTrackId)
+        }
     }
     LookSheet(onDismissRequest = onDismiss, containerColor = tone(0xFF282828), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {

@@ -65,20 +65,8 @@ import kotlinx.coroutines.withContext
 /** "New releases": what the followed artists just released, then the latest albums Spotify features. */
 @Composable
 fun ImmersiveNewReleasesScreen(navController: NavController) {
-    val followed by produceState<List<ReleaseTile>?>(null) {
-        value = runCatching {
-            MyspotiRuntime.api.home.whatsNew(0, 50).items.map { a ->
-                ReleaseTile(a.uri.substringAfterLast(':'), a.name, a.artists.joinToString(", ") { it.name },
-                    a.images.best(300)?.url.orEmpty(), listOfNotNull(a.type.lowercase().replaceFirstChar { it.uppercase() }, a.releaseDate?.take(10)).joinToString(" • "),
-                    a.uri.split(':').getOrElse(1) { "album" })
-            }
-        }.getOrDefault(emptyList())
-    }
-    val latest by produceState<List<ReleaseTile>?>(null) {
-        value = runCatching {
-            Graph.api.newReleases().map { ReleaseTile(it.spotifyId, it.name, it.artists, it.coverUri, it.artists) }
-        }.getOrDefault(emptyList())
-    }
+    val followed = com.music.spotui.ui.screens.rememberFollowedReleases()
+    val latest = com.music.spotui.ui.screens.rememberLatestReleases()
     // Large windows: more releases per row (two on phones).
     val cols = com.music.spotui.ui.components.windowSize().columns(2, 220.dp)
     ImmersivePage(title = stringResource(R.string.browse_new_releases), onBack = { navController.popBackStack() }) {
@@ -114,7 +102,7 @@ fun ImmersiveNewReleasesScreen(navController: NavController) {
 /** "Your Episodes": saved podcast episodes, newest first, playable in place. */
 @Composable
 fun ImmersiveEpisodesScreen(navController: NavController) {
-    val episodes by produceState<List<com.music.spotui.data.entity.SongsModel>?>(null) { value = Graph.api.getSavedEpisodes() }
+    val episodes = com.music.spotui.ui.screens.rememberSavedEpisodes()
     var filter by remember { mutableStateOf(com.music.spotui.data.preferences.PodcastPrefs.libraryFilter()) }
     ImmersivePage(title = stringResource(R.string.your_episodes_title), onBack = { navController.popBackStack() }) {
         val list = episodes
@@ -170,7 +158,7 @@ fun ImmersiveEpisodesScreen(navController: NavController) {
 /** "New episodes": the episodes not played yet of the followed shows, newest first; a tap opens the episode. */
 @Composable
 fun ImmersiveNewEpisodesScreen(navController: NavController) {
-    val episodes by produceState<List<com.music.spotui.data.entity.SongsModel>?>(null) { value = Graph.api.getNewEpisodes() }
+    val episodes = com.music.spotui.ui.screens.rememberNewEpisodes()
     ImmersivePage(title = stringResource(R.string.new_episodes_title), onBack = { navController.popBackStack() }) {
         val list = episodes
         when {

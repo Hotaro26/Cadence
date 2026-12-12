@@ -101,24 +101,70 @@ internal fun ReleaseTile.route(): String = when (kind) {
     else -> albumRoute(name, artists, id)
 }
 
+private fun mapFollowedReleases(items: List<app.myspoti.api.Album>): List<ReleaseTile> = items.map { a ->
+    ReleaseTile(
+        a.uri.substringAfterLast(':'),
+        a.name,
+        a.artists.joinToString(", ") { it.name },
+        a.images.best(300)?.url.orEmpty(),
+        listOfNotNull(a.type.lowercase().replaceFirstChar { it.uppercase() }, a.releaseDate?.take(10)).joinToString(" • "),
+        a.uri.split(':').getOrElse(1) { "album" },
+    )
+}
+
+private fun mapLatestReleases(items: List<com.music.spotui.data.entity.AlbumsModel>): List<ReleaseTile> =
+    items.map { ReleaseTile(it.spotifyId, it.name, it.artists, it.coverUri, it.artists) }
+
+@Composable
+internal fun rememberFollowedReleases(): List<ReleaseTile>? {
+    val initial = remember { com.music.spotui.data.api.SessionScreenCache.cachedFollowedReleases?.let(::mapFollowedReleases) }
+    val state by produceState<List<ReleaseTile>?>(initial) {
+        if (com.music.spotui.data.api.SessionScreenCache.cachedFollowedReleases == null) {
+            value = mapFollowedReleases(com.music.spotui.data.api.SessionScreenCache.followedReleases())
+        }
+    }
+    return state
+}
+
+@Composable
+internal fun rememberLatestReleases(): List<ReleaseTile>? {
+    val initial = remember { com.music.spotui.data.api.SessionScreenCache.cachedLatestReleases?.let(::mapLatestReleases) }
+    val state by produceState<List<ReleaseTile>?>(initial) {
+        if (com.music.spotui.data.api.SessionScreenCache.cachedLatestReleases == null) {
+            value = mapLatestReleases(com.music.spotui.data.api.SessionScreenCache.latestReleases())
+        }
+    }
+    return state
+}
+
+@Composable
+internal fun rememberSavedEpisodes(): List<com.music.spotui.data.entity.SongsModel>? {
+    val initial = remember { com.music.spotui.data.api.SessionScreenCache.cachedSavedEpisodes }
+    val state by produceState<List<com.music.spotui.data.entity.SongsModel>?>(initial) {
+        if (com.music.spotui.data.api.SessionScreenCache.cachedSavedEpisodes == null) {
+            value = com.music.spotui.data.api.SessionScreenCache.savedEpisodes()
+        }
+    }
+    return state
+}
+
+@Composable
+internal fun rememberNewEpisodes(): List<com.music.spotui.data.entity.SongsModel>? {
+    val initial = remember { com.music.spotui.data.api.SessionScreenCache.cachedNewEpisodes }
+    val state by produceState<List<com.music.spotui.data.entity.SongsModel>?>(initial) {
+        if (com.music.spotui.data.api.SessionScreenCache.cachedNewEpisodes == null) {
+            value = com.music.spotui.data.api.SessionScreenCache.newEpisodes()
+        }
+    }
+    return state
+}
+
 /** "New releases": what the followed artists just released, then the latest albums Spotify features. */
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun NewReleasesScreen(navController: NavController) {
-    val followed by produceState<List<ReleaseTile>?>(null) {
-        value = runCatching {
-            MyspotiRuntime.api.home.whatsNew(0, 50).items.map { a ->
-                ReleaseTile(a.uri.substringAfterLast(':'), a.name, a.artists.joinToString(", ") { it.name },
-                    a.images.best(300)?.url.orEmpty(), listOfNotNull(a.type.lowercase().replaceFirstChar { it.uppercase() }, a.releaseDate?.take(10)).joinToString(" • "),
-                    a.uri.split(':').getOrElse(1) { "album" })
-            }
-        }.getOrDefault(emptyList())
-    }
-    val latest by produceState<List<ReleaseTile>?>(null) {
-        value = runCatching {
-            Graph.api.newReleases().map { ReleaseTile(it.spotifyId, it.name, it.artists, it.coverUri, it.artists) }
-        }.getOrDefault(emptyList())
-    }
+    val followed = rememberFollowedReleases()
+    val latest = rememberLatestReleases()
     Column(Modifier.fillMaxSize().background(Background).statusBarsPadding()) {
         ScreenHeader(stringResource(R.string.browse_new_releases), navController)
         LazyVerticalGrid(
@@ -156,7 +202,7 @@ fun NewReleasesScreen(navController: NavController) {
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun EpisodesScreen(navController: NavController) {
-    val episodes by produceState<List<com.music.spotui.data.entity.SongsModel>?>(null) { value = Graph.api.getSavedEpisodes() }
+    val episodes = rememberSavedEpisodes()
     var filter by remember { mutableStateOf(com.music.spotui.data.preferences.PodcastPrefs.libraryFilter()) }
     Column(Modifier.fillMaxSize().background(Background).statusBarsPadding()) {
         ScreenHeader(stringResource(R.string.your_episodes_title), navController)
@@ -212,7 +258,7 @@ fun EpisodesScreen(navController: NavController) {
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun NewEpisodesScreen(navController: NavController) {
-    val episodes by produceState<List<com.music.spotui.data.entity.SongsModel>?>(null) { value = Graph.api.getNewEpisodes() }
+    val episodes = rememberNewEpisodes()
     Column(Modifier.fillMaxSize().background(Background).statusBarsPadding()) {
         ScreenHeader(stringResource(R.string.new_episodes_title), navController)
         when (val list = episodes) {

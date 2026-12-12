@@ -91,6 +91,7 @@ class MyspotiApplication : Application() {
             val api = com.music.spotui.di.Graph.api
             launch { runCatching { api.getLibraryRoot().collect {} } }
             launch { runCatching { api.getLikedPage().collect {} } }
+            launch { runCatching { com.music.spotui.data.api.SessionScreenCache.categories() } }
         }
     }
 }

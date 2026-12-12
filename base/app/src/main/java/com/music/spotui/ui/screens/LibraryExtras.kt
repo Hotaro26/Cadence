@@ -670,9 +670,13 @@ fun LibraryItemSheet(entry: LibraryEntry, onDismiss: () -> Unit, onChanged: () -
                     com.music.spotui.di.SongPlayer.setSaved(entry.uri, false); onDismiss()
                 }
             } else {
-                val folders by androidx.compose.runtime.produceState<List<app.myspoti.api.LibraryItem>?>(null) {
-                    value = runCatching { api.library.items(folderUri = null, limit = 200).items.filter { it.kind == app.myspoti.api.MediaKind.FOLDER && it.uri != entry.uri } }
-                        .getOrDefault(emptyList())
+                val initialFolders = androidx.compose.runtime.remember(entry.uri) {
+                    com.music.spotui.data.api.SessionScreenCache.cachedLibraryFolders?.filter { it.uri != entry.uri }
+                }
+                val folders by androidx.compose.runtime.produceState<List<app.myspoti.api.LibraryItem>?>(initialFolders, entry.uri) {
+                    if (com.music.spotui.data.api.SessionScreenCache.cachedLibraryFolders == null) {
+                        value = com.music.spotui.data.api.SessionScreenCache.libraryFolders().filter { it.uri != entry.uri }
+                    }
                 }
                 SheetRow(Icons.Outlined.Home, stringResource(R.string.library_top_level)) { act(LibraryEdits.Move(entry, null)) { api.library.moveToFolder(entry.uri, null) } }
                 folders?.forEach { f ->

@@ -284,7 +284,7 @@ fun LibraryScreen(navController: NavController) {
         val podcastsShown = com.music.spotui.data.api.Features.PODCASTS && !com.music.spotui.di.YtmRuntime.chosen
         androidx.compose.runtime.LaunchedEffect(podcastsShown, chip, com.music.spotui.di.YtmRuntime.chosen) {
             if (!com.music.spotui.data.local.LibraryChips.supported(chip, com.music.spotui.di.YtmRuntime.chosen, podcastsShown)) chip = com.music.spotui.data.local.LibraryChip.ALL
-            else if (podcastsShown && chip == com.music.spotui.data.local.LibraryChip.PODCASTS) libraryViewModel.loadFollowedShows()
+            else if (podcastsShown && chip == com.music.spotui.data.local.LibraryChip.PODCASTS && showsLoad !is Response.Success) libraryViewModel.loadFollowedShows()
         }
         val refreshing by libraryViewModel.refreshing.collectAsState()
         when (entries) {

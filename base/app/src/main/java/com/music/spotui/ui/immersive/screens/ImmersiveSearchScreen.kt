@@ -144,7 +144,17 @@ fun ImmersiveSearchScreen(navController: NavController) {
     }
 
     // Re-tapping the Search tab focuses the field and scrolls to the top; no query is re-run.
-    val listState = rememberLazyListState()
+    val initialScroll = remember { com.music.spotui.data.api.SessionScreenCache.searchScrollPosition }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialScroll.first,
+        initialFirstVisibleItemScrollOffset = initialScroll.second,
+    )
+    androidx.compose.runtime.DisposableEffect(listState) {
+        onDispose {
+            com.music.spotui.data.api.SessionScreenCache.searchScrollPosition =
+                listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }
+    }
     val fieldFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         TabReselect.search.collect {

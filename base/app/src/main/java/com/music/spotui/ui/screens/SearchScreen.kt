@@ -133,7 +133,17 @@ fun SumUpSearchScreen(
     // Re-tapping the Search tab while already on it focuses the field (official behaviour)
     // and shows the recents again; no query is re-run. The field lives in the sticky bar,
     // so a focus requester is handed down to it.
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val initialScroll = remember { com.music.spotui.data.api.SessionScreenCache.searchScrollPosition }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(
+        initialFirstVisibleItemIndex = initialScroll.first,
+        initialFirstVisibleItemScrollOffset = initialScroll.second,
+    )
+    androidx.compose.runtime.DisposableEffect(listState) {
+        onDispose {
+            com.music.spotui.data.api.SessionScreenCache.searchScrollPosition =
+                listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }
+    }
     val searchFieldFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) {
         com.music.spotui.ui.navigation.TabReselect.search.collect {
@@ -728,14 +738,21 @@ private data class BrowseTile(val key: String, val title: String, val color: Col
 @Composable
 fun BrowseAllSection(onCategoryClick: (genre: String, title: String) -> Unit) {
     val newReleases = stringResource(R.string.browse_new_releases)
-    // Spotify's real categories (the Web Player's "Browse all"), New releases first.
-    val tiles by androidx.compose.runtime.produceState(initialValue = emptyList<BrowseTile>()) {
-        val categories = runCatching { app.myspoti.host.android.MyspotiRuntime.api.home.categories() }.getOrDefault(emptyList())
-        value = listOf(BrowseTile(NEW_RELEASES_GENRE, newReleases, Color(0xFFE8115B), "")) +
+    fun toTiles(categories: List<app.myspoti.api.Category>): List<BrowseTile> =
+        listOf(BrowseTile(NEW_RELEASES_GENRE, newReleases, Color(0xFFE8115B), "")) +
             categories.filter { com.music.spotui.data.api.Features.PODCASTS || !it.title.contains("odcast", ignoreCase = true) }.map { c ->
                 val color = runCatching { Color(android.graphics.Color.parseColor(c.color ?: "#333333")) }.getOrDefault(tone(0xFF333333))
                 BrowseTile(c.uri, c.title, color, c.images.firstOrNull()?.url.orEmpty())
             }
+    // Spotify's real categories (the Web Player's "Browse all"), New releases first; served from
+    // SessionScreenCache immediately when already fetched so switching tabs does not flash-reload.
+    val initial = remember(newReleases) {
+        com.music.spotui.data.api.SessionScreenCache.cachedCategories?.let(::toTiles) ?: emptyList()
+    }
+    val tiles by androidx.compose.runtime.produceState(initialValue = initial, newReleases) {
+        if (com.music.spotui.data.api.SessionScreenCache.cachedCategories == null) {
+            value = toTiles(com.music.spotui.data.api.SessionScreenCache.categories())
+        }
     }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
