@@ -561,6 +561,15 @@ fun PlayerScreen(navController: NavController) {
             // Back on screen after the clip (or its full screen, laid out landscape): the pager
             // can come back on the page it had or a neighbour, which showed the next song's
             // cover (or the one before) over the song playing. It opens on the song playing.
+            LaunchedEffect(songCoverUri, np.next?.coverUri, np.prev?.coverUri) {
+                listOfNotNull(np.next?.coverUri, np.prev?.coverUri)
+                    .filter { it.isNotBlank() }
+                    .forEach { url ->
+                        com.bumptech.glide.Glide.with(context)
+                            .load(app.myspoti.host.android.Covers.large(url))
+                            .preload()
+                    }
+            }
             LaunchedEffect(songId) {
                 if (artworkPagerState.currentPage != 1) { artworkSwiped = false; artworkPagerState.scrollToPage(1) }
             }
@@ -780,7 +789,7 @@ fun PlayerScreen(navController: NavController) {
         // at all without lyrics: an empty one at the very foot of a page as tall as the window was
         // laid out again at each frame of a held swipe, and the player shook (#192).
         if (!immersive && lyricsState is com.music.spotui.ui.viewmodel.LyricsViewModel.State.Loaded &&
-            !audioBuffering && !adPlaying && com.music.spotui.data.preferences.PlayerLyricsCardPref.shown) item {
+            !adPlaying && com.music.spotui.data.preferences.PlayerLyricsCardPref.shown) item {
             InlineLyrics(
                 title = songTitle,
                 artist = songSinger,
