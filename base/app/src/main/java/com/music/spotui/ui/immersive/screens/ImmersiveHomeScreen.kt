@@ -110,7 +110,17 @@ fun ImmersiveHomeScreen(navController: NavController) {
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { homeViewModel.refreshIfStale() }
 
     // Re-tapping the Home tab while on Home scrolls back to the top, as in the Classic screen.
-    val listState = rememberLazyListState()
+    val initialScroll = remember { com.music.spotui.data.api.SessionScreenCache.homeScrollPosition }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = initialScroll.first,
+        initialFirstVisibleItemScrollOffset = initialScroll.second,
+    )
+    androidx.compose.runtime.DisposableEffect(listState) {
+        onDispose {
+            com.music.spotui.data.api.SessionScreenCache.homeScrollPosition =
+                listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }
+    }
     LaunchedEffect(Unit) {
         TabReselect.home.collect {
             if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
@@ -161,6 +171,10 @@ fun ImmersiveHomeScreen(navController: NavController) {
     val shortcuts = remember(gridSection, sections, facet, likedName, feed?.provider) { homeShortcuts(gridSection?.items, sections.isEmpty(), facet, likedName, includeLiked = feed?.provider == "spotify") }
     // The shortcuts at the top load in the background, ready before a tap.
     LaunchedEffect(shortcuts) { prefetchHomeShortcuts(shortcuts) }
+    LaunchedEffect(carousels) {
+        val urls = carousels.asSequence().flatMap { it.items.asSequence() }.map { it.imageUrl }.toList()
+        com.music.spotui.data.api.SessionScreenCache.preloadImages(context, urls, maxCount = 10)
+    }
 
     LaunchedEffect(listState, feed?.continuation, loadingMore, moreError, refreshing) {
         if (feed?.provider != "ytmusic" || loadingMore || moreError || refreshing) return@LaunchedEffect

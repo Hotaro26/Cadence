@@ -83,6 +83,7 @@ import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.theme.AppBackground
 import com.music.spotui.ui.theme.GridBackground
 import com.music.spotui.ui.viewmodel.HomeViewModel
+import com.music.spotui.data.entity.providerUri
 
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -93,6 +94,7 @@ fun HomeScreen(navController: NavController){
     // An old feed is read again when Home shows again (see HomeViewModel.refreshIfStale).
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { homeViewModel.refreshIfStale() }
     val home by homeViewModel.home.collectAsState()
+    val refreshing by homeViewModel.refreshing.collectAsState()
 
     Surface(
         color = com.music.spotui.ui.theme.PageFill,
@@ -107,7 +109,7 @@ fun HomeScreen(navController: NavController){
         when {
             // Preferred: the real personalized Spotify home feed.
             !waiting && feed != null -> {
-                HomeFeedContent(navController, feed, homeViewModel.facet.value) { homeViewModel.selectFacet(it) }
+                HomeFeedContent(navController, feed, homeViewModel.facet.value, refreshing, homeViewModel::refresh) { homeViewModel.selectFacet(it) }
             }
 
             // No feed to show (loading, empty chip, error): keep the chips on screen
@@ -138,8 +140,15 @@ fun HomeScreen(navController: NavController){
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-fun HomeFeedContent(navController: NavController, feed: HomeFeedModel, facet: String = "", onFacet: (String) -> Unit = {}) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+fun HomeFeedContent(
+    navController: NavController,
+    feed: HomeFeedModel,
+    facet: String = "",
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+    onFacet: (String) -> Unit = {},
+) {
     // Mirror open.spotify.com exactly: sections render in the order the feed
     // returns them. The 2-column "shortcuts" grid is only used for the UNTITLED
     // section the web home starts with — if the feed leads with a titled section
@@ -166,12 +175,44 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel, facet: St
     // Liked Songs leads the shortcuts when Spotify's grid does not carry it.
     val likedName = stringResource(R.string.collection_liked_songs_title)
     val shortcuts = remember(gridSection, sections, facet, likedName, feed.provider) { homeShortcuts(gridSection?.items, sections.isEmpty(), facet, likedName, includeLiked = feed.provider == "spotify") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var menu by remember { androidx.compose.runtime.mutableStateOf<HomeItem?>(null) }
+    val onMenu = remember { { item: HomeItem -> menu = item } }
+    menu?.let { item ->
+        com.music.spotui.ui.components.HomeItemMenu(
+            item = item,
+            navController = navController,
+            onDismiss = { menu = null },
+            onOpen = { onHomeItemClick(navController, item) },
+        )
+    }
+    val playingContext = remember {
+        androidx.compose.runtime.derivedStateOf {
+            if (com.music.spotui.di.Graph.currentSongState.playingState.value) {
+                com.music.spotui.di.SongPlayer.nowPlaying.value.contextUri
+            } else ""
+        }
+    }
     // The shortcuts at the top load in the background, ready before a tap.
     androidx.compose.runtime.LaunchedEffect(shortcuts) { prefetchHomeShortcuts(shortcuts) }
+    androidx.compose.runtime.LaunchedEffect(carousels) {
+        val urls = carousels.asSequence().flatMap { it.items.asSequence() }.map { it.imageUrl }.toList()
+        com.music.spotui.data.api.SessionScreenCache.preloadImages(context, urls, maxCount = 10)
+    }
 
     // Re-tapping the Home tab while on Home scrolls this list back to its top (official
     // behaviour): an animation over the existing items, so nothing is fetched again.
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val initialScroll = remember { com.music.spotui.data.api.SessionScreenCache.homeScrollPosition }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(
+        initialFirstVisibleItemIndex = initialScroll.first,
+        initialFirstVisibleItemScrollOffset = initialScroll.second,
+    )
+    androidx.compose.runtime.DisposableEffect(listState) {
+        onDispose {
+            com.music.spotui.data.api.SessionScreenCache.homeScrollPosition =
+                listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         com.music.spotui.ui.navigation.TabReselect.home.collect {
             if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
@@ -180,6 +221,13 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel, facet: St
         }
     }
 
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(com.music.spotui.ui.theme.PageFill),
+    ) {
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(bottom = com.music.spotui.ui.components.bottomBarsSpace()),
@@ -212,16 +260,17 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel, facet: St
         }
         shortcuts?.let { tiles ->
             item {
-                HomeShortcutGrid(navController, tiles)
+                HomeShortcutGrid(navController, tiles, playingContext, onMenu)
             }
         }
         items(carousels.size, key = { carouselKeys[it] }) { i ->
             val section = carousels[i]
             if (section.speedDial) com.music.spotui.ui.components.HomeSpeedDial(section, AppText) { onHomeItemClick(navController, it) }
-            else HomeFeedSection(navController, section)
+            else HomeFeedSection(navController, section, playingContext, onMenu)
         }
         // Sections from extensions (home.sections), after Spotify's own, each under its extension's name.
         item { com.music.spotui.extensions.ExtensionBlocks(app.myspoti.extensions.Hook.HOME, app.myspoti.extensions.Surface.HOME, "{}") }
+    }
     }
 }
 
@@ -368,7 +417,12 @@ private fun HomePill(label: String, selected: Boolean = false, shape: androidx.c
 
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
-private fun HomeShortcutGrid(navController: NavController, items: List<HomeItem>) {
+private fun HomeShortcutGrid(
+    navController: NavController,
+    items: List<HomeItem>,
+    playingContext: androidx.compose.runtime.State<String>,
+    onMenu: (HomeItem) -> Unit,
+) {
     // Large windows: more tiles per row (two on phones).
     val cols = com.music.spotui.ui.components.windowSize().columns(2, 280.dp)
     Column(modifier = Modifier.padding(8.dp, 4.dp)) {
@@ -380,9 +434,11 @@ private fun HomeShortcutGrid(navController: NavController, items: List<HomeItem>
                     .padding(8.dp, 4.dp),
             ) {
                 rowItems.forEach { item ->
+                    val uri = item.providerUri()
+                    val isPlaying = playingContext.value.isNotBlank() && playingContext.value == uri
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.pressable(0.96f, onPressHint = { prefetchHomeItem(item) }) { onHomeItemClick(navController, item) }
+                        modifier = Modifier.pressable(0.96f, onPressHint = { prefetchHomeItem(item) }, onLongClick = { onMenu(item) }) { onHomeItemClick(navController, item) }
                             .weight(1f)
                             .height(48.dp)
                             .clip(RoundedCornerShape(4.dp))
@@ -399,7 +455,7 @@ private fun HomeShortcutGrid(navController: NavController, items: List<HomeItem>
                         )
                         Text(
                             text = item.name,
-                            color = AppText,
+                            color = if (isPlaying) AppAccent else AppText,
                             fontSize = 12.sp,
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.Bold,
@@ -427,7 +483,12 @@ private fun uniqueKeys(raw: List<String>): List<String> {
 }
 
 @Composable
-private fun HomeFeedSection(navController: NavController, section: HomeSection) {
+private fun HomeFeedSection(
+    navController: NavController,
+    section: HomeSection,
+    playingContext: androidx.compose.runtime.State<String>,
+    onMenu: (HomeItem) -> Unit,
+) {
     Text(
         text = section.title,
         color = AppText,
@@ -440,14 +501,26 @@ private fun HomeFeedSection(navController: NavController, section: HomeSection) 
     val keys = remember(section) { uniqueKeys(section.items.map { it.name + "|" + it.imageUrl }) }
     LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(10.dp, 0.dp)) {
         items(section.items.size, key = { keys[it] }) { i ->
-            HomeFeedCard(section.items[i]) { onHomeItemClick(navController, section.items[i]) }
+            val item = section.items[i]
+            val uri = item.providerUri()
+            val isPlaying = playingContext.value.isNotBlank() && playingContext.value == uri
+            HomeFeedCard(
+                item = item,
+                isPlaying = isPlaying,
+                onLongClick = { onMenu(item) },
+            ) { onHomeItemClick(navController, item) }
         }
     }
 }
 
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
-private fun HomeFeedCard(item: HomeItem, onClick: () -> Unit) {
+private fun HomeFeedCard(
+    item: HomeItem,
+    isPlaying: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val isArtist = item is HomeItem.Artist
     val subtitle = when (item) {
         is HomeItem.Song -> item.song.singer
@@ -458,7 +531,7 @@ private fun HomeFeedCard(item: HomeItem, onClick: () -> Unit) {
     }
     Column(
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
-        modifier = Modifier.pressable(0.96f, onPressHint = { prefetchHomeItem(item) }) { onClick() }
+        modifier = Modifier.pressable(0.96f, onPressHint = { prefetchHomeItem(item) }, onLongClick = onLongClick) { onClick() }
             .width(150.dp)
             .padding(6.dp)
             ,
@@ -481,7 +554,7 @@ private fun HomeFeedCard(item: HomeItem, onClick: () -> Unit) {
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = item.name,
-            color = AppText,
+            color = if (isPlaying) AppAccent else AppText,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

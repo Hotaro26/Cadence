@@ -1038,10 +1038,14 @@ private fun TrackSortSheet(sort: TrackOrder, onDismiss: () -> Unit, onSort: (Tra
 /** "More like this" under an album: the catalogue's similar albums, from its first song. */
 @Composable
 private fun SimilarAlbums(navController: NavController, firstTrackId: String, albumUri: String) {
-    val albums by produceState(emptyList<app.myspoti.api.Album>(), firstTrackId) {
-        if (firstTrackId.isBlank()) return@produceState
-        value = runCatching { MyspotiRuntime.api.catalog.similarAlbums("spotify:track:$firstTrackId", 12) }
-            .getOrDefault(emptyList()).filter { it.uri != albumUri }
+    val initial = remember(firstTrackId, albumUri) {
+        com.music.spotui.data.api.SessionScreenCache.cachedSimilarAlbums(firstTrackId)
+            ?.filter { it.uri != albumUri }
+            ?: emptyList()
+    }
+    val albums by produceState(initial, firstTrackId, albumUri) {
+        if (firstTrackId.isBlank() || com.music.spotui.data.api.SessionScreenCache.cachedSimilarAlbums(firstTrackId) != null) return@produceState
+        value = com.music.spotui.data.api.SessionScreenCache.similarAlbums(firstTrackId).filter { it.uri != albumUri }
     }
     if (albums.isEmpty()) return
     ImmersiveShelf(title = stringResource(R.string.more_like_this), modifier = Modifier.padding(top = 24.dp)) {

@@ -33,8 +33,18 @@ data class LikedGenreState(val byArtist: Map<String, Set<LikedGenre>> = emptyMap
 @Composable
 fun rememberLikedGenres(tracks: List<SongsModel>): LikedGenreState {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val state by produceState(initialValue = LikedGenreState(), tracks) {
-        LikedGenres.load(context, tracks) { value = LikedGenreState(it) }
+    val cacheKey = "${tracks.size}:${tracks.firstOrNull()?.url.orEmpty()}"
+    val initial = androidx.compose.runtime.remember(cacheKey) {
+        com.music.spotui.data.api.SessionScreenCache.cachedLikedGenres(cacheKey)
+            ?.let { LikedGenreState(it, loading = false) }
+            ?: LikedGenreState()
+    }
+    val state by produceState(initialValue = initial, cacheKey) {
+        if (!value.loading && value.byArtist.isNotEmpty()) return@produceState
+        LikedGenres.load(context, tracks) {
+            com.music.spotui.data.api.SessionScreenCache.putLikedGenres(cacheKey, it)
+            value = LikedGenreState(it)
+        }
         value = value.copy(loading = false)
     }
     return state

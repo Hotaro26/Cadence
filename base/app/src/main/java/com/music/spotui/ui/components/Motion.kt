@@ -20,6 +20,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -39,15 +40,35 @@ import androidx.compose.ui.input.pointer.pointerInput
  * Official-app press feedback: the control shrinks a little under the finger and
  * springs back on release, no ripple. Animates only while pressed.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.pressable(
     pressedScale: Float = 0.9f,
     enabled: Boolean = true,
     onPressHint: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val hinted = if (onPressHint == null) Modifier else Modifier.pressHint(onPressHint)
-    hinted.then(pressScale(source, pressedScale)).clickable(source, indication = null, enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+    val clickMod = if (onLongClick != null) {
+        Modifier.combinedClickable(
+            interactionSource = source,
+            indication = null,
+            enabled = enabled,
+            role = androidx.compose.ui.semantics.Role.Button,
+            onLongClick = onLongClick,
+            onClick = onClick,
+        )
+    } else {
+        Modifier.clickable(
+            source,
+            indication = null,
+            enabled = enabled,
+            role = androidx.compose.ui.semantics.Role.Button,
+            onClick = onClick,
+        )
+    }
+    hinted.then(pressScale(source, pressedScale)).then(clickMod)
 }
 
 /**

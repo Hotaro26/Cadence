@@ -91,17 +91,19 @@ private const val YOUR_EPISODES_URI = "spotify:collection:your-episodes"
  */
 @Composable
 fun RecentlyPlayedScreen(navController: NavController) {
-    var entries by remember { mutableStateOf<List<RecentEntry>?>(null) }
+    val initialPage = remember { com.music.spotui.data.api.SessionScreenCache.cachedRecents }
+    var entries by remember { mutableStateOf<List<RecentEntry>?>(initialPage?.items) }
     var failure by remember { mutableStateOf<String?>(null) }
     // Spotify's list holds thousands of rows: the next pages load as the end comes into view.
-    var nextOffset by remember { mutableStateOf<Int?>(null) }
+    var nextOffset by remember { mutableStateOf<Int?>(initialPage?.nextOffset) }
     var loadingMore by remember { mutableStateOf(false) }
     var podcasts by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(emptySet<String>()) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
-        runCatching { MyspotiRuntime.api.recents.recentEntries(0, PAGE) }
+        if (entries != null) return@LaunchedEffect
+        com.music.spotui.data.api.SessionScreenCache.recentsFirstPage(PAGE)
             .onSuccess { page ->
                 entries = page.items
                 nextOffset = page.nextOffset

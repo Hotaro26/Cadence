@@ -102,6 +102,13 @@ internal fun rememberWhatsNewFeed(content: WhatsNewContent, attempt: Int): Whats
     val feed = remember { WhatsNewFeed() }
     LaunchedEffect(content, attempt) {
         feed.failure = null
+        if (attempt == 0) {
+            val cached = com.music.spotui.data.api.SessionScreenCache.cachedWhatsNew(content)
+            if (cached != null) {
+                feed.sections = whatsNewSections(cached)
+                return@LaunchedEffect
+            }
+        }
         feed.sections = null
         // The whole feed at once (a few months, 72 entries on a real account): "New" and
         // "Earlier" are split over its full order, and the Web Player stopped at the first 50.
@@ -117,6 +124,7 @@ internal fun rememberWhatsNewFeed(content: WhatsNewContent, attempt: Int): Whats
             items.distinctBy { it.id }
         }
             .onSuccess { items ->
+                com.music.spotui.data.api.SessionScreenCache.putWhatsNew(content, items)
                 // Split before marking: what was unseen stays under "New" on this visit.
                 feed.sections = whatsNewSections(items)
                 val unseen = items.filter { it.state == WhatsNewState.NEW }.map { it.id }

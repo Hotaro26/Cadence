@@ -54,11 +54,12 @@ fun ArtistOptionsSheet(artistId: String, artistName: String, artistImage: String
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val uri = "spotify:artist:$artistId"
     // null = not known yet (or the call failed): the ban row stays disabled rather than lying.
-    val banned by produceState<Boolean?>(null, uri) {
-        if (artistId.isBlank()) return@produceState
-        value = runCatching {
-            app.myspoti.host.android.MyspotiRuntime.api.extras.isArtistBanned(listOf(uri)).single()
-        }.getOrNull()
+    val initialBanned = androidx.compose.runtime.remember(uri, artistId) {
+        if (artistId.isBlank()) null else com.music.spotui.data.api.SessionScreenCache.cachedArtistBanned(uri)
+    }
+    val banned by produceState<Boolean?>(initialBanned, uri, artistId) {
+        if (artistId.isBlank() || value != null) return@produceState
+        value = com.music.spotui.data.api.SessionScreenCache.artistBanned(uri)
     }
     LookSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = tone(0xFF282828)) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState())) {
@@ -83,6 +84,7 @@ fun ArtistOptionsSheet(artistId: String, artistName: String, artistImage: String
             ) {
                 // The button shows the action it will do, so the flip is derived from the state.
                 val keepOut = banned != true
+                com.music.spotui.data.api.SessionScreenCache.setArtistBanned(uri, keepOut)
                 app.myspoti.host.android.MyspotiRuntime.scope.launch {
                     runCatching { app.myspoti.host.android.MyspotiRuntime.api.extras.setArtistBanned(uri, keepOut) }
                 }

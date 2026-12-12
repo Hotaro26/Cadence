@@ -287,11 +287,17 @@ fun SongOptionsSheet(
             }
             // Taste profile: the server says whether the track is excluded (the page's own cache can lag).
             val trackUri = "spotify:track:${song.spotifyTrackId}"
-            val excluded by androidx.compose.runtime.produceState<Boolean?>(null, trackUri) {
-                value = if (!hasId) null else runCatching { app.myspoti.host.android.MyspotiRuntime.api.extras.isExcludedFromTaste(listOf(trackUri)).single() }.getOrNull()
+            val initialExcluded = androidx.compose.runtime.remember(trackUri, hasId) {
+                if (!hasId) null else com.music.spotui.data.api.SessionScreenCache.cachedTrackExcluded(trackUri)
+            }
+            val excluded by androidx.compose.runtime.produceState<Boolean?>(initialExcluded, trackUri, hasId) {
+                if (hasId && value == null) {
+                    value = com.music.spotui.data.api.SessionScreenCache.trackExcluded(trackUri)
+                }
             }
             MenuRow(Icons.Outlined.Block, stringResource(if (excluded == true) R.string.include_taste else R.string.exclude_taste), enabled = hasId && excluded != null) {
                 val exclude = excluded != true
+                com.music.spotui.data.api.SessionScreenCache.setTrackExcluded(trackUri, exclude)
                 app.myspoti.host.android.MyspotiRuntime.scope.launch {
                     runCatching { app.myspoti.host.android.MyspotiRuntime.api.extras.setExcludedFromTaste(trackUri, exclude) }
                 }
@@ -299,17 +305,18 @@ fun SongOptionsSheet(
                 onDismiss()
             }
             // "Don't play this artist": the track's first artist, kept out of radios and mixes.
-            val artistBan by androidx.compose.runtime.produceState<Pair<String, Boolean>?>(null, trackUri) {
-                if (!hasId) return@produceState
-                val api = app.myspoti.host.android.MyspotiRuntime.api
-                value = runCatching {
-                    val artist = api.catalog.track(trackUri).artists.first().uri
-                    artist to api.extras.isArtistBanned(listOf(artist)).single()
-                }.getOrNull()
+            val initialArtistBan = androidx.compose.runtime.remember(trackUri, hasId) {
+                if (!hasId) null else com.music.spotui.data.api.SessionScreenCache.cachedTrackArtistBan(trackUri)
+            }
+            val artistBan by androidx.compose.runtime.produceState<Pair<String, Boolean>?>(initialArtistBan, trackUri, hasId) {
+                if (hasId && value == null) {
+                    value = com.music.spotui.data.api.SessionScreenCache.trackArtistBan(trackUri)
+                }
             }
             MenuRow(Icons.Outlined.Block, stringResource(if (artistBan?.second == true) R.string.artist_unban else R.string.artist_ban),
                 enabled = artistBan != null) {
                 val (artist, banned) = artistBan ?: return@MenuRow
+                com.music.spotui.data.api.SessionScreenCache.setArtistBanned(artist, !banned)
                 app.myspoti.host.android.MyspotiRuntime.scope.launch {
                     runCatching { app.myspoti.host.android.MyspotiRuntime.api.extras.setArtistBanned(artist, !banned) }
                 }
@@ -320,11 +327,17 @@ fun SongOptionsSheet(
             // An episode: in or out of Your Episodes.
             if (song.url.startsWith("episode:")) {
                 val episodeUri = "spotify:episode:" + song.url.removePrefix("episode:")
-                val saved by androidx.compose.runtime.produceState<Boolean?>(null, episodeUri) {
-                    value = runCatching { app.myspoti.host.android.MyspotiRuntime.api.library.contains(listOf(episodeUri)).single() }.getOrNull()
+                val initialSaved = androidx.compose.runtime.remember(episodeUri) {
+                    com.music.spotui.data.api.SessionScreenCache.cachedEpisodeSaved(episodeUri)
+                }
+                val saved by androidx.compose.runtime.produceState<Boolean?>(initialSaved, episodeUri) {
+                    if (value == null) {
+                        value = com.music.spotui.data.api.SessionScreenCache.episodeSaved(episodeUri)
+                    }
                 }
                 MenuRow(Icons.Outlined.Bookmark, stringResource(if (saved == true) R.string.episode_unsave else R.string.episode_save), enabled = saved != null) {
                     val save = saved != true
+                    com.music.spotui.data.api.SessionScreenCache.setEpisodeSaved(episodeUri, save)
                     app.myspoti.host.android.MyspotiRuntime.scope.launch {
                         runCatching { app.myspoti.host.android.MyspotiRuntime.api.podcasts.setEpisodeSaved(episodeUri, save) }
                     }
