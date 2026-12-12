@@ -62,6 +62,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.animation.core.animateFloat
 import com.music.spotui.ui.components.pressable
 import com.music.spotui.ui.components.titleMarquee
 import kotlinx.coroutines.launch
@@ -718,6 +719,12 @@ fun PlayerScreen(navController: NavController) {
                 // Seek bar: follows the finger while dragging, seeks once on release.
                 var isDragging by remember { mutableStateOf(false) }
                 var dragValue by remember { mutableStateOf(0f) }
+                var seekingLoading by remember { mutableStateOf(false) }
+                LaunchedEffect(seekingLoading, audioBuffering, songPlayingState) {
+                    if (!seekingLoading) return@LaunchedEffect
+                    kotlinx.coroutines.delay(180)
+                    if (!audioBuffering) seekingLoading = false
+                }
                 // The outgoing song's times until half way through a crossfade, as its words.
                 val duration = outgoing?.durationMs ?: mv.duration()
                 val outgoingAt = blend?.takeIf { outgoing != null }
@@ -733,9 +740,11 @@ fun PlayerScreen(navController: NavController) {
                     onDrag = { isDragging = true; dragValue = it },
                     onRelease = {
                         val target = (dragValue * mv.duration()).toLong()
+                        seekingLoading = true
                         mv.seekTo(target)
                         isDragging = false
                     },
+                    loading = audioBuffering || isDragging || seekingLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
@@ -1296,9 +1305,23 @@ fun SpotifySeekBar(
     onDrag: (Float) -> Unit,
     onRelease: () -> Unit,
     modifier: Modifier = Modifier,
+    loading: Boolean = false,
 ) {
     var widthPx by remember { mutableStateOf(1f) }
     val seekDescription = stringResource(R.string.playback_seek_description)
+    val reduce = com.music.spotui.ui.look.rememberReduceMotion()
+    val shimmerPhase = if (loading && !reduce) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "seekStream")
+        val phase by transition.animateFloat(
+            initialValue = -0.4f,
+            targetValue = 1.4f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.LinearEasing),
+            ),
+            label = "seekPhase",
+        )
+        phase
+    } else -1f
     // Read only in semantics: playback ticks do not recompose the player.
     // Whole percent updates also avoid publishing a new semantic value every frame.
     val semanticProgress = remember(fraction) {
@@ -1343,9 +1366,30 @@ fun SpotifySeekBar(
         // Official: a hairline track and a small knob (the old one was thicker and bigger).
         val track = 2.dp.toPx()
         val f = fraction().coerceIn(0f, 1f)
-        drawLine(Color.White.copy(alpha = 0.3f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
-        drawLine(Color.White, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width * f, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
-        drawCircle(Color.White, radius = 5.dp.toPx(), center = androidx.compose.ui.geometry.Offset(size.width * f, y))
+        val activeX = size.width * f
+        drawLine(Color.White.copy(alpha = 0.28f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
+        if (loading && !reduce) {
+            val band = size.width * 0.36f
+            val center = shimmerPhase * size.width
+            val start = (center - band / 2f).coerceIn(0f, size.width)
+            val end = (center + band / 2f).coerceIn(0f, size.width)
+            if (end > start) {
+                val glowBrush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent),
+                    startX = start,
+                    endX = end,
+                )
+                drawLine(glowBrush, androidx.compose.ui.geometry.Offset(start, y), androidx.compose.ui.geometry.Offset(end, y), track * 2.8f, androidx.compose.ui.graphics.StrokeCap.Round)
+                val coreBrush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.85f), Color.Transparent),
+                    startX = start,
+                    endX = end,
+                )
+                drawLine(coreBrush, androidx.compose.ui.geometry.Offset(start, y), androidx.compose.ui.geometry.Offset(end, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+        }
+        drawLine(Color.White, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(activeX, y), track, androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(Color.White, radius = (if (loading) 6.dp else 5.dp).toPx(), center = androidx.compose.ui.geometry.Offset(activeX, y))
     }
 }
 
