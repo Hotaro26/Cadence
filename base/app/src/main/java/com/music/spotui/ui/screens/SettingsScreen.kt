@@ -552,6 +552,18 @@ fun SettingsScreen(navController: NavController) {
                 checked = com.music.spotui.data.preferences.HideAudiobooksPref.on,
                 onChecked = { com.music.spotui.data.preferences.HideAudiobooksPref.set(ctx, it) },
             )
+            OptionRow(
+                label = "Hide Friends Activity",
+                detail = "Hide the Friends Activity button from the home header",
+                checked = com.music.spotui.data.preferences.HideFriendsPref.on,
+                onChecked = { com.music.spotui.data.preferences.HideFriendsPref.set(ctx, it) },
+            )
+            OptionRow(
+                label = "Hide What's New",
+                detail = "Hide the What's New bell from the home header",
+                checked = com.music.spotui.data.preferences.HideWhatsNewPref.on,
+                onChecked = { com.music.spotui.data.preferences.HideWhatsNewPref.set(ctx, it) },
+            )
             // Material You: the wallpaper's accent (Android 12+), replacing Spotify green.
             if (com.music.spotui.data.preferences.DynamicColorPref.available) OptionRow(
                 label = stringResource(R.string.settings_dynamic_color_title),

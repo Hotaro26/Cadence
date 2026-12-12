@@ -12,32 +12,36 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** The signed-in profile (name, avatar, user id), fetched once per session. Compose state. */
 object ProfileCache {
-    var name by mutableStateOf<String?>(null)
+    private const val PREFS = "myspoti_prefs"
+    private const val KEY_NAME = "cached_profile_name"
+    private const val KEY_AVATAR = "cached_profile_avatar"
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    var name by mutableStateOf<String?>(prefs(com.music.spotui.di.Graph.app).getString(KEY_NAME, null))
         private set
-    var imageUrl by mutableStateOf<String?>(null)
+    var imageUrl by mutableStateOf<String?>(prefs(com.music.spotui.di.Graph.app).getString(KEY_AVATAR, null))
         private set
     /** Spotify user id (owner of the playlists the user can edit). */
     @Volatile var id: String? = null
         private set
 
     private val fetching = AtomicBoolean(false)
+    @Volatile private var refreshedThisSession = false
     private val generation = java.util.concurrent.atomic.AtomicLong()
 
-    /**
-     * The account is no longer known: at sign-out, and when the session is lost without one
-     * (SessionActions.sessionLost), when another account may sign in next. A profile still being
-     * read is dropped, and read again for the session that follows.
-     */
     fun clearSession() {
         generation.incrementAndGet()
+        refreshedThisSession = false
         name = null
         imageUrl = null
         id = null
+        prefs(com.music.spotui.di.Graph.app).edit().remove(KEY_NAME).remove(KEY_AVATAR).apply()
         BadgeClient.clearSession()
     }
 
     fun ensure(context: Context) {
-        if (name != null) return
+        if (refreshedThisSession) return
         if (!fetching.compareAndSet(false, true)) return
         MyspotiRuntime.scope.launch {
             try {
@@ -52,6 +56,11 @@ object ProfileCache {
                     name = me.name
                     imageUrl = me.images.best(160)?.url
                     id = me.username
+                    refreshedThisSession = true
+                    prefs(context).edit()
+                        .putString(KEY_NAME, name)
+                        .putString(KEY_AVATAR, imageUrl)
+                        .apply()
                     BadgeClient.onAccountLoaded(context.applicationContext, me.username)
                     // The accounts kept on the phone: this profile's name and picture, under the opaque key
                     // of its downloads (no id, no e-mail). The same account in another profile is one account.

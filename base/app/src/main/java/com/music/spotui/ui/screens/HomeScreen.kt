@@ -270,7 +270,9 @@ private fun HomeHeaderRow(navController: NavController, facet: String, facets: L
             }
         }
         }
-        WhatsNewBell { navController.navigate(com.music.spotui.ui.navigation.Routes.WhatsNew.route) }
+        if (!com.music.spotui.data.preferences.HideWhatsNewPref.on) {
+            WhatsNewBell { navController.navigate(com.music.spotui.ui.navigation.Routes.WhatsNew.route) }
+        }
         // B31: a separator between the profile and the options, reported missing from this
         // header (the sheets already carry one).
         Box(
@@ -332,9 +334,11 @@ private fun HomeHeaderRow(navController: NavController, facet: String, facets: L
             }
         }
         // Friend activity, out of the tab bar: at the end of the header, as Spotify has it.
-        IconButton(onClick = { navController.navigate(com.music.spotui.ui.navigation.Routes.Friends.route) }) {
-            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_friends_big), contentDescription = stringResource(R.string.friends_title),
-                tint = AppText, modifier = Modifier.size(24.dp))
+        if (!com.music.spotui.data.preferences.HideFriendsPref.on) {
+            IconButton(onClick = { navController.navigate(com.music.spotui.ui.navigation.Routes.Friends.route) }) {
+                Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_friends_big), contentDescription = stringResource(R.string.friends_title),
+                    tint = AppText, modifier = Modifier.size(24.dp))
+            }
         }
     }
 }
@@ -457,7 +461,7 @@ private fun HomeFeedCard(item: HomeItem, onClick: () -> Unit) {
         Box {
             GlideImage(
                 modifier = Modifier
-                    .size(150.dp)
+                    .size(138.dp)
                     .clip(if (isArtist) CircleShape else RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop,
                 model = item.imageUrl,

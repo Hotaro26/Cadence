@@ -1095,6 +1095,14 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                     onChecked = { com.music.spotui.data.preferences.SpotifyBrandingPref.set(ctx, it) }, detail = "Use Spotify launcher icon, app name, and welcome logo")
             }
             row {
+                ImmersiveSwitchRow("Hide Friends Activity", checked = com.music.spotui.data.preferences.HideFriendsPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HideFriendsPref.set(ctx, it) }, detail = "Hide the Friends Activity button from the home header")
+            }
+            row {
+                ImmersiveSwitchRow("Hide What's New", checked = com.music.spotui.data.preferences.HideWhatsNewPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HideWhatsNewPref.set(ctx, it) }, detail = "Hide the What's New bell from the home header")
+            }
+            row {
                 ImmersiveSwitchRow(stringResource(R.string.settings_system_font_title), checked = com.music.spotui.data.preferences.AppFontPref.system,
                     onChecked = { com.music.spotui.data.preferences.AppFontPref.set(ctx, it) }, detail = stringResource(R.string.settings_system_font_detail))
             }
