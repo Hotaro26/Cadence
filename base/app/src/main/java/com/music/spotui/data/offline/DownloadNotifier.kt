@@ -74,8 +74,10 @@ internal object DownloadNotifier {
         val title = context.getString(R.string.download_notify_remaining, state.remaining)
         val detail = if (names.isEmpty()) context.getString(R.string.download_notify_waiting)
             else names.joinToString("\n")
+        val icon = if (com.music.spotui.data.preferences.SpotifyBrandingPref.on) R.drawable.msp_ic_notification_spotify
+            else R.drawable.msp_ic_notification
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.msp_ic_notification)
+            .setSmallIcon(icon)
             .setContentTitle(title)
             .setContentText(names.firstOrNull() ?: detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detail))

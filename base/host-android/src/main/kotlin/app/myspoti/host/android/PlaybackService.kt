@@ -622,7 +622,7 @@ class PlaybackService : MediaBrowserServiceCompat() {
         val playing = info?.playing == true
         val episode = info?.episode == true
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.msp_ic_notification)
+            .setSmallIcon(smallIconProvider?.invoke(this) ?: R.drawable.msp_ic_notification)
             .setContentTitle(info?.title ?: "")
             .setContentText(info?.artist ?: "")
             .setSubText(info?.album)
@@ -882,6 +882,7 @@ class PlaybackService : MediaBrowserServiceCompat() {
         /** Set once by the app. */
         @Volatile var controls: PlaybackControls? = null
         @Volatile var library: MediaLibrary? = null
+        @Volatile var smallIconProvider: ((Context) -> Int)? = null
 
         /**
          * Starts the service ahead of a play that is about to make sound: Android gives the audio

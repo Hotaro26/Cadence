@@ -93,8 +93,10 @@ object NewReleaseNotifier {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             val tap = PendingIntent.getActivity(context, id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val artist = a.artists.joinToString { it.name }
+            val icon = if (com.music.spotui.data.preferences.SpotifyBrandingPref.on) R.drawable.msp_ic_notification_spotify
+                else R.drawable.msp_ic_notification
             val n = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.msp_ic_notification)
+                .setSmallIcon(icon)
                 .setContentTitle(context.getString(R.string.notify_release_title, artist))
                 .setContentText(a.name)
                 .setContentIntent(tap).setAutoCancel(true).setGroup(GROUP)
