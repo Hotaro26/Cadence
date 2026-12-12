@@ -69,12 +69,72 @@ fun List<HomeSection>.withoutDj(): List<HomeSection> =
     map { s -> s.copy(items = s.items.filterNot { it is HomeItem.Playlist && (it.id == DJ_PLAYLIST_ID || it.name.trim().equals("DJ", ignoreCase = true)) }) }
         .filter { it.items.isNotEmpty() }
 
+private val UPCOMING_WORDS = listOf("pre-save", "prerelease", "countdown", "upcoming release")
+
+private fun HomeItem.isUpcoming(): Boolean {
+    val uri = providerUri().lowercase()
+    if (uri.startsWith("spotify:prerelease:") || uri.contains(":prerelease:")) return true
+    val text = buildString {
+        append(name)
+        when (this@isUpcoming) {
+            is HomeItem.Album -> { append(' '); append(subtitle) }
+            is HomeItem.Playlist -> { append(' '); append(subtitle) }
+            is HomeItem.Show -> { append(' '); append(subtitle) }
+            else -> {}
+        }
+    }.lowercase()
+    return UPCOMING_WORDS.any { it in text }
+}
+
+/** Removes pre-save / countdown / upcoming-release shelves and cards. */
+fun List<HomeSection>.withoutUpcomingReleases(): List<HomeSection> =
+    filterNot { s -> UPCOMING_WORDS.any { it in s.title.lowercase() } }
+        .map { s -> s.copy(items = s.items.filterNot { it.isUpcoming() }) }
+        .filter { it.items.isNotEmpty() }
+
+/**
+ * Keeps the top shortcut/speed-dial section pinned and deterministically shuffles the remaining
+ * carousels using [seed] when [autoArrange] is enabled.
+ */
+fun List<HomeSection>.arrangedForHome(autoArrange: Boolean, seed: Long): List<HomeSection> {
+    if (!autoArrange || size <= 2) return this
+    val firstPinned = firstOrNull()?.takeIf { it.title.isBlank() || it.speedDial }
+    val rest = if (firstPinned != null) drop(1) else this
+    if (rest.size <= 1) return this
+    val shuffled = rest.toMutableList().apply { java.util.Collections.shuffle(this, java.util.Random(seed)) }
+    return if (firstPinned != null) listOf(firstPinned) + shuffled else shuffled
+}
+
+/** Shared Home section filtering and arrangement pipeline for Classic and Immersive Home. */
+fun List<HomeSection>.preparedForHome(
+    hideDj: Boolean,
+    hidePodcasts: Boolean,
+    hideAudiobooks: Boolean,
+    hideUpcoming: Boolean,
+    autoArrange: Boolean,
+    seed: Long,
+    isSpotify: Boolean,
+): List<HomeSection> {
+    var result = filterHomeShows(hidePodcasts = hidePodcasts, hideAudiobooks = hideAudiobooks)
+    if (hideDj && isSpotify) result = result.withoutDj()
+    if (hideUpcoming) result = result.withoutUpcomingReleases()
+    return result.arrangedForHome(autoArrange, seed)
+}
+
 /**
  * Home's shortcut grid: Spotify's untitled lead section with Liked Songs first, or Liked Songs alone
  * when the feed leads with a titled section (Liked Songs was then missing from Home, reported). The
  * podcasts and audiobooks chips keep none of it; nothing while the feed has nothing yet.
  */
-fun homeShortcuts(grid: List<HomeItem>?, feedEmpty: Boolean, facet: String, likedName: String, includeLiked: Boolean = true): List<HomeItem>? = when {
+fun homeShortcuts(
+    grid: List<HomeItem>?,
+    feedEmpty: Boolean,
+    facet: String,
+    likedName: String,
+    includeLiked: Boolean = true,
+    showShortcuts: Boolean = com.music.spotui.data.preferences.ShowHomeShortcutsPref.on,
+): List<HomeItem>? = when {
+    !showShortcuts -> null
     !includeLiked -> grid?.takeIf { it.isNotEmpty() }
     grid != null -> grid.withLikedFirst(likedName)
     feedEmpty || (facet.isNotEmpty() && !facet.startsWith("music")) -> null

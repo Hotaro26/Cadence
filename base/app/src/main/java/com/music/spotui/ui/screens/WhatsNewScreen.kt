@@ -100,12 +100,21 @@ internal class WhatsNewFeed {
 @Composable
 internal fun rememberWhatsNewFeed(content: WhatsNewContent, attempt: Int): WhatsNewFeed {
     val feed = remember { WhatsNewFeed() }
-    LaunchedEffect(content, attempt) {
+    val hideUpcoming = com.music.spotui.data.preferences.HideUpcomingReleasesPref.on
+    fun filtered(items: List<WhatsNewItem>): List<WhatsNewItem> {
+        if (!hideUpcoming) return items
+        val today = java.time.LocalDate.now().toString()
+        return items.filter { item ->
+            val date = item.releaseDate?.take(10).orEmpty()
+            !item.uri.contains(":prerelease:", ignoreCase = true) && (date.isBlank() || date <= today)
+        }
+    }
+    LaunchedEffect(content, attempt, hideUpcoming) {
         feed.failure = null
         if (attempt == 0) {
             val cached = com.music.spotui.data.api.SessionScreenCache.cachedWhatsNew(content)
             if (cached != null) {
-                feed.sections = whatsNewSections(cached)
+                feed.sections = whatsNewSections(filtered(cached))
                 return@LaunchedEffect
             }
         }
@@ -126,7 +135,7 @@ internal fun rememberWhatsNewFeed(content: WhatsNewContent, attempt: Int): Whats
             .onSuccess { items ->
                 com.music.spotui.data.api.SessionScreenCache.putWhatsNew(content, items)
                 // Split before marking: what was unseen stays under "New" on this visit.
-                feed.sections = whatsNewSections(items)
+                feed.sections = whatsNewSections(filtered(items))
                 val unseen = items.filter { it.state == WhatsNewState.NEW }.map { it.id }
                 if (unseen.isNotEmpty()) runCatching { MyspotiRuntime.api.home.markWhatsNewSeen(unseen) }
             }

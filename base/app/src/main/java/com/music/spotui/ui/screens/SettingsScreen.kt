@@ -603,6 +603,52 @@ fun SettingsScreen(navController: NavController) {
                 )
             }
             com.music.spotui.ui.components.BrikSectionHeader(
+                title = "HOME LAYOUT & CARDS",
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 6.dp),
+            )
+            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
+                OptionRow(
+                    label = "Auto-arrange home shelves",
+                    detail = "Rotate discovery shelves on refresh while keeping top shortcuts pinned",
+                    checked = com.music.spotui.data.preferences.AutoArrangeHomePref.on,
+                    onChecked = { com.music.spotui.data.preferences.AutoArrangeHomePref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(0, 5),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = "Hide pre-save & upcoming releases",
+                    detail = "Filter out countdowns, pre-saves, and future-dated releases",
+                    checked = com.music.spotui.data.preferences.HideUpcomingReleasesPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HideUpcomingReleasesPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(1, 5),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = "Home greeting",
+                    detail = "Show Spotify's time-of-day greeting at the top of Home",
+                    checked = com.music.spotui.data.preferences.HomeGreetingPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HomeGreetingPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(2, 5),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = "Top shortcuts grid",
+                    detail = "Show the 2-column quick shortcuts grid at the top of Home",
+                    checked = com.music.spotui.data.preferences.ShowHomeShortcutsPref.on,
+                    onChecked = { com.music.spotui.data.preferences.ShowHomeShortcutsPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(3, 5),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = "Pin Liked Songs in shortcuts",
+                    detail = "Keep Liked Songs in the first shortcut slot on Home",
+                    checked = com.music.spotui.data.preferences.PinLikedShortcutPref.on,
+                    onChecked = { com.music.spotui.data.preferences.PinLikedShortcutPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(4, 5),
+                    modifier = Modifier,
+                )
+            }
+            com.music.spotui.ui.components.BrikSectionHeader(
                 title = "THEME & BRANDING",
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 6.dp),
             )

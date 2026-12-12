@@ -27,6 +27,8 @@ class HomeViewModel constructor(private val repository: AppRepository = Graph.re
     private var changesJob: kotlinx.coroutines.Job? = null
     @Volatile private var requestVersion = 0L
     private val consumed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Seed used when auto-arranging Home shelves; bumped on manual/stale refresh. */
+    val layoutSeed = androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis())
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing
     private val _loadingMore = MutableStateFlow(false)
@@ -99,7 +101,7 @@ class HomeViewModel constructor(private val repository: AppRepository = Graph.re
 
     private companion object {
         val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 15_000, 30_000)
-        const val STALE_MS = 30 * 60_000L
+        const val STALE_MS = 5 * 60_000L
     }
 
     /** Fetch another server page only for the feed generation that requested it. */
@@ -129,7 +131,10 @@ class HomeViewModel constructor(private val repository: AppRepository = Graph.re
         }
     }
 
-    fun refresh() = fetchHome(preserve = true)
+    fun refresh() {
+        layoutSeed.longValue = System.currentTimeMillis()
+        fetchHome(preserve = true)
+    }
 
     private fun fetchHome(preserve: Boolean = false) {
         requestVersion++

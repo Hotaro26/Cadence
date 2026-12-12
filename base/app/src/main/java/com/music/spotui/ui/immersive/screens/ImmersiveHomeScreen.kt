@@ -54,6 +54,7 @@ import com.music.spotui.data.api.ProfileCache
 import com.music.spotui.data.api.Response
 import com.music.spotui.data.entity.HomeItem
 import com.music.spotui.data.entity.HomeSection
+import com.music.spotui.data.entity.preparedForHome
 import com.music.spotui.data.entity.providerUri
 import com.music.spotui.data.entity.homeShortcuts
 import com.music.spotui.data.entity.withoutDj
@@ -148,15 +149,27 @@ fun ImmersiveHomeScreen(navController: NavController) {
     val hideDj = com.music.spotui.data.preferences.HideDjPref.hidden
     val audiobooksShown = !com.music.spotui.data.preferences.HideAudiobooksPref.on
     val podcastsShown = Features.PODCASTS
+    val hideUpcoming = com.music.spotui.data.preferences.HideUpcomingReleasesPref.on
+    val autoArrange = com.music.spotui.data.preferences.AutoArrangeHomePref.on
+    val showShortcuts = com.music.spotui.data.preferences.ShowHomeShortcutsPref.on
+    val pinLiked = com.music.spotui.data.preferences.PinLikedShortcutPref.on
+    val layoutSeed = homeViewModel.layoutSeed.longValue
     LaunchedEffect(podcastsShown, audiobooksShown, facet) {
         val parent = com.music.spotui.data.entity.HomeSubChips.parentOf(facet) ?: facet
         if ((!podcastsShown && parent == "podcasts-chip") || (!audiobooksShown && parent == "audiobooks-chip")) {
             homeViewModel.selectFacet("")
         }
     }
-    val sections = remember(feed, hideDj, podcastsShown, audiobooksShown) {
-        val all = feed?.sections.orEmpty().withoutPodcastShows()
-        if (hideDj && feed?.provider == "spotify") all.withoutDj() else all
+    val sections = remember(feed, hideDj, podcastsShown, audiobooksShown, hideUpcoming, autoArrange, layoutSeed) {
+        feed?.sections.orEmpty().preparedForHome(
+            hideDj = hideDj,
+            hidePodcasts = !podcastsShown,
+            hideAudiobooks = !audiobooksShown,
+            hideUpcoming = hideUpcoming,
+            autoArrange = autoArrange,
+            seed = layoutSeed,
+            isSpotify = feed?.provider == "spotify",
+        )
     }
     // Only the untitled section the web home starts with is a shortcut grid; a titled lead
     // section is a carousel like any other.
@@ -168,7 +181,16 @@ fun ImmersiveHomeScreen(navController: NavController) {
     }
     // Liked Songs leads the shortcuts when Spotify's grid does not carry it.
     val likedName = stringResource(R.string.collection_liked_songs_title)
-    val shortcuts = remember(gridSection, sections, facet, likedName, feed?.provider) { homeShortcuts(gridSection?.items, sections.isEmpty(), facet, likedName, includeLiked = feed?.provider == "spotify") }
+    val shortcuts = remember(gridSection, sections, facet, likedName, feed?.provider, showShortcuts, pinLiked) {
+        homeShortcuts(
+            grid = gridSection?.items,
+            feedEmpty = sections.isEmpty(),
+            facet = facet,
+            likedName = likedName,
+            includeLiked = feed?.provider == "spotify" && pinLiked,
+            showShortcuts = showShortcuts,
+        )
+    }
     // The shortcuts at the top load in the background, ready before a tap.
     LaunchedEffect(shortcuts) { prefetchHomeShortcuts(shortcuts) }
     LaunchedEffect(carousels) {

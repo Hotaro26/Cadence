@@ -101,15 +101,25 @@ internal fun ReleaseTile.route(): String = when (kind) {
     else -> albumRoute(name, artists, id)
 }
 
-private fun mapFollowedReleases(items: List<app.myspoti.api.Album>): List<ReleaseTile> = items.map { a ->
-    ReleaseTile(
-        a.uri.substringAfterLast(':'),
-        a.name,
-        a.artists.joinToString(", ") { it.name },
-        a.images.best(300)?.url.orEmpty(),
-        listOfNotNull(a.type.lowercase().replaceFirstChar { it.uppercase() }, a.releaseDate?.take(10)).joinToString(" • "),
-        a.uri.split(':').getOrElse(1) { "album" },
-    )
+private fun mapFollowedReleases(items: List<app.myspoti.api.Album>): List<ReleaseTile> {
+    val hideUpcoming = com.music.spotui.data.preferences.HideUpcomingReleasesPref.on
+    val today = if (hideUpcoming) java.time.LocalDate.now().toString() else ""
+    return items.filter { a ->
+        if (!hideUpcoming) true
+        else {
+            val date = a.releaseDate?.take(10).orEmpty()
+            !a.uri.contains(":prerelease:", ignoreCase = true) && (date.isBlank() || date <= today)
+        }
+    }.map { a ->
+        ReleaseTile(
+            a.uri.substringAfterLast(':'),
+            a.name,
+            a.artists.joinToString(", ") { it.name },
+            a.images.best(300)?.url.orEmpty(),
+            listOfNotNull(a.type.lowercase().replaceFirstChar { it.uppercase() }, a.releaseDate?.take(10)).joinToString(" • "),
+            a.uri.split(':').getOrElse(1) { "album" },
+        )
+    }
 }
 
 private fun mapLatestReleases(items: List<com.music.spotui.data.entity.AlbumsModel>): List<ReleaseTile> =
@@ -117,8 +127,9 @@ private fun mapLatestReleases(items: List<com.music.spotui.data.entity.AlbumsMod
 
 @Composable
 internal fun rememberFollowedReleases(): List<ReleaseTile>? {
-    val initial = remember { com.music.spotui.data.api.SessionScreenCache.cachedFollowedReleases?.let(::mapFollowedReleases) }
-    val state by produceState<List<ReleaseTile>?>(initial) {
+    val hideUpcoming = com.music.spotui.data.preferences.HideUpcomingReleasesPref.on
+    val initial = remember(hideUpcoming) { com.music.spotui.data.api.SessionScreenCache.cachedFollowedReleases?.let(::mapFollowedReleases) }
+    val state by produceState<List<ReleaseTile>?>(initial, hideUpcoming) {
         if (com.music.spotui.data.api.SessionScreenCache.cachedFollowedReleases == null) {
             value = mapFollowedReleases(com.music.spotui.data.api.SessionScreenCache.followedReleases())
         }

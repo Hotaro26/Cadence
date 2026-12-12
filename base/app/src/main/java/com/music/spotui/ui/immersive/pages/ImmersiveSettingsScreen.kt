@@ -1107,6 +1107,26 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                     onChecked = { com.music.spotui.data.preferences.SolidTopBarPref.set(ctx, it) }, detail = "Use a solid background behind the home avatar and filter pills")
             }
             row {
+                ImmersiveSwitchRow("Auto-arrange home shelves", checked = com.music.spotui.data.preferences.AutoArrangeHomePref.on,
+                    onChecked = { com.music.spotui.data.preferences.AutoArrangeHomePref.set(ctx, it) }, detail = "Rotate discovery shelves on refresh while keeping top shortcuts pinned")
+            }
+            row {
+                ImmersiveSwitchRow("Hide pre-save & upcoming releases", checked = com.music.spotui.data.preferences.HideUpcomingReleasesPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HideUpcomingReleasesPref.set(ctx, it) }, detail = "Filter out countdowns, pre-saves, and future-dated releases")
+            }
+            row {
+                ImmersiveSwitchRow("Home greeting", checked = com.music.spotui.data.preferences.HomeGreetingPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HomeGreetingPref.set(ctx, it) }, detail = "Show Spotify's time-of-day greeting at the top of Home")
+            }
+            row {
+                ImmersiveSwitchRow("Top shortcuts grid", checked = com.music.spotui.data.preferences.ShowHomeShortcutsPref.on,
+                    onChecked = { com.music.spotui.data.preferences.ShowHomeShortcutsPref.set(ctx, it) }, detail = "Show the 2-column quick shortcuts grid at the top of Home")
+            }
+            row {
+                ImmersiveSwitchRow("Pin Liked Songs in shortcuts", checked = com.music.spotui.data.preferences.PinLikedShortcutPref.on,
+                    onChecked = { com.music.spotui.data.preferences.PinLikedShortcutPref.set(ctx, it) }, detail = "Keep Liked Songs in the first shortcut slot on Home")
+            }
+            row {
                 ImmersiveSwitchRow(stringResource(R.string.settings_system_font_title), checked = com.music.spotui.data.preferences.AppFontPref.system,
                     onChecked = { com.music.spotui.data.preferences.AppFontPref.set(ctx, it) }, detail = stringResource(R.string.settings_system_font_detail))
             }

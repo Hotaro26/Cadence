@@ -102,6 +102,32 @@ object ShowWhatsNewPref {
     }
 }
 
+/** Shared helper for boolean preferences stored in myspoti_prefs. */
+open class TogglePref(private val key: String, default: Boolean) {
+    private fun prefs(c: Context) = c.getSharedPreferences("myspoti_prefs", Context.MODE_PRIVATE)
+    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(key, default))
+        private set
+    fun set(c: Context, value: Boolean) {
+        on = value
+        prefs(c).edit().putBoolean(key, value).apply()
+    }
+}
+
+/** Auto-arrange and rotate Home shelves so the homepage stays fresh. */
+object AutoArrangeHomePref : TogglePref("auto_arrange_home", false)
+
+/** Hide pre-save, countdown, and future-dated upcoming releases on Home and What's New. */
+object HideUpcomingReleasesPref : TogglePref("hide_upcoming_releases", false)
+
+/** Show Spotify's greeting header ("Good morning", etc.) on Classic Home. */
+object HomeGreetingPref : TogglePref("home_greeting", false)
+
+/** Show the 2-column shortcut grid at the top of Home. */
+object ShowHomeShortcutsPref : TogglePref("show_home_shortcuts", true)
+
+/** Pin Liked Songs as the first tile in the Home shortcut grid. */
+object PinLikedShortcutPref : TogglePref("pin_liked_shortcut", true)
+
 /** Use a solid background behind the home top bar (avatar and filter pills) instead of fading. */
 object SolidTopBarPref {
     private const val KEY = "solid_top_bar"

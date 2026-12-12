@@ -75,6 +75,7 @@ import com.music.spotui.data.entity.homeShortcuts
 import com.music.spotui.data.entity.withoutDj
 import com.music.spotui.data.entity.withoutPodcastShows
 import com.music.spotui.data.entity.HomeSection
+import com.music.spotui.data.entity.preparedForHome
 import com.music.spotui.ui.components.Loader
 import com.music.spotui.ui.components.onHomeItemClick
 import com.music.spotui.ui.components.prefetchHomeItem
@@ -109,7 +110,15 @@ fun HomeScreen(navController: NavController){
         when {
             // Preferred: the real personalized Spotify home feed.
             !waiting && feed != null -> {
-                HomeFeedContent(navController, feed, homeViewModel.facet.value, refreshing, homeViewModel::refresh) { homeViewModel.selectFacet(it) }
+                HomeFeedContent(
+                    navController = navController,
+                    feed = feed,
+                    facet = homeViewModel.facet.value,
+                    refreshing = refreshing,
+                    layoutSeed = homeViewModel.layoutSeed.longValue,
+                    onRefresh = homeViewModel::refresh,
+                    onFacet = { homeViewModel.selectFacet(it) },
+                )
             }
 
             // No feed to show (loading, empty chip, error): keep the chips on screen
@@ -146,6 +155,7 @@ fun HomeFeedContent(
     feed: HomeFeedModel,
     facet: String = "",
     refreshing: Boolean = false,
+    layoutSeed: Long = 0L,
     onRefresh: () -> Unit = {},
     onFacet: (String) -> Unit = {},
 ) {
@@ -159,22 +169,43 @@ fun HomeFeedContent(
     val hideDj = com.music.spotui.data.preferences.HideDjPref.hidden
     val audiobooksShown = !com.music.spotui.data.preferences.HideAudiobooksPref.on
     val podcastsShown = com.music.spotui.data.api.Features.PODCASTS
+    val hideUpcoming = com.music.spotui.data.preferences.HideUpcomingReleasesPref.on
+    val autoArrange = com.music.spotui.data.preferences.AutoArrangeHomePref.on
+    val showShortcuts = com.music.spotui.data.preferences.ShowHomeShortcutsPref.on
+    val pinLiked = com.music.spotui.data.preferences.PinLikedShortcutPref.on
+    val showGreeting = com.music.spotui.data.preferences.HomeGreetingPref.on
     androidx.compose.runtime.LaunchedEffect(podcastsShown, audiobooksShown, facet) {
         val parent = com.music.spotui.data.entity.HomeSubChips.parentOf(facet) ?: facet
         if ((!podcastsShown && parent == "podcasts-chip") || (!audiobooksShown && parent == "audiobooks-chip")) {
             onFacet("")
         }
     }
-    val sections = remember(feed, hideDj, podcastsShown, audiobooksShown) {
-        val all = feed.sections.withoutPodcastShows()
-        if (hideDj && feed.provider == "spotify") all.withoutDj() else all
+    val sections = remember(feed, hideDj, podcastsShown, audiobooksShown, hideUpcoming, autoArrange, layoutSeed) {
+        feed.sections.preparedForHome(
+            hideDj = hideDj,
+            hidePodcasts = !podcastsShown,
+            hideAudiobooks = !audiobooksShown,
+            hideUpcoming = hideUpcoming,
+            autoArrange = autoArrange,
+            seed = layoutSeed,
+            isSpotify = feed.provider == "spotify",
+        )
     }
     val gridSection = remember(sections) { sections.firstOrNull()?.takeIf { it.title.isBlank() && !it.speedDial } }
     val carousels = remember(sections, gridSection) { if (gridSection != null) sections.drop(1) else sections }
     val carouselKeys = remember(carousels) { uniqueKeys(carousels.map { it.title }) }
     // Liked Songs leads the shortcuts when Spotify's grid does not carry it.
     val likedName = stringResource(R.string.collection_liked_songs_title)
-    val shortcuts = remember(gridSection, sections, facet, likedName, feed.provider) { homeShortcuts(gridSection?.items, sections.isEmpty(), facet, likedName, includeLiked = feed.provider == "spotify") }
+    val shortcuts = remember(gridSection, sections, facet, likedName, feed.provider, showShortcuts, pinLiked) {
+        homeShortcuts(
+            grid = gridSection?.items,
+            feedEmpty = sections.isEmpty(),
+            facet = facet,
+            likedName = likedName,
+            includeLiked = feed.provider == "spotify" && pinLiked,
+            showShortcuts = showShortcuts,
+        )
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { androidx.compose.runtime.mutableStateOf<HomeItem?>(null) }
     val onMenu = remember { { item: HomeItem -> menu = item } }
@@ -256,6 +287,19 @@ fun HomeFeedContent(
                     .padding(bottom = if (solidTopBar) 2.dp else 10.dp)
             ) {
                 HomeHeaderRow(navController, facet, feed.facets, onFacet)
+            }
+        }
+        if (showGreeting && feed.greeting.isNotBlank()) {
+            item(key = "home:greeting") {
+                Text(
+                    text = feed.greeting,
+                    color = AppText,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
+                )
             }
         }
         shortcuts?.let { tiles ->
