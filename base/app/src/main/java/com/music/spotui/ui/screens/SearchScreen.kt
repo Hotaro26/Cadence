@@ -198,7 +198,7 @@ fun SumUpSearchScreen(
         item{
             SearchTopBar()
         }
-        stickyHeader {
+        item {
             SearchStickyBar(
                 text,
                 onFocusChange = { searchFocused = it },
@@ -896,23 +896,6 @@ fun SearchStickyBar(
                 trailingIcon = if (text.isEmpty()) null else {
                     { SearchClearButton(fieldFocus, AppText) { onTextChange("") } }
                 },
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        // Voice search: the Google app's own "Search with your voice" for music, one tap away.
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(55.dp)
-                .clip(CircleShape)
-                .background(tone(0xFF2A2A2A))
-                .pressable(0.9f) { launchVoiceSearch(context) },
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Mic,
-                contentDescription = stringResource(R.string.voice_search),
-                tint = AppText,
-                modifier = Modifier.size(24.dp),
             )
         }
     }

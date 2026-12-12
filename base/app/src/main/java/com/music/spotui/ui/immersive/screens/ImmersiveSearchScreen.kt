@@ -189,7 +189,7 @@ fun ImmersiveSearchScreen(navController: NavController) {
             modifier = Modifier.fillMaxSize().cappedPageWidth().immersiveHazeSource().immersiveChromeScroll(),
         ) {
             immersiveLargeTitle(title)
-            stickyHeader(key = "search:field") {
+            item(key = "search:field") {
                 Column(Modifier.fillMaxWidth().background(Immersive.Page).padding(top = 4.dp, bottom = 6.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -205,9 +205,6 @@ fun ImmersiveSearchScreen(navController: NavController) {
                                 .weight(1f)
                                 .onFocusChanged { searchFocused = it.hasFocus },
                         )
-                        Spacer(Modifier.width(8.dp))
-                        // Voice search: the Google app's own "Search with your voice" for music.
-                        ImmersiveVoiceSearchButton(onClick = { launchVoiceSearch(context) })
                     }
                     if (text.isNotBlank()) {
                         ImmersiveChipRow {
