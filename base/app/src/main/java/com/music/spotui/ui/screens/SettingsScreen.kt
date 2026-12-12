@@ -175,7 +175,7 @@ fun SettingsScreen(navController: NavController) {
                 )
             }
         }
-        HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+        HorizontalDivider(color = tone(0xFF26262E))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             // The first source of each order, when it is an extension announcing settings in that tab.
             val registry by com.music.spotui.extensions.Extensions.registry.collectAsStateWithLifecycle()
@@ -1371,21 +1371,32 @@ private fun RemoveDownloadsRow() {
 @Composable
 internal fun OptionRow(label: String, detail: String, checked: Boolean,
     enabled: Boolean = true, onChecked: (Boolean) -> Unit) {
-    val cardShape = RoundedCornerShape(22.dp)
     val accent = com.music.spotui.ui.theme.AppAccent
+    val reduce = com.music.spotui.ui.look.rememberReduceMotion()
+    val corner by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (checked) 24.dp else 18.dp,
+        animationSpec = if (reduce) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 420f),
+        label = "optionCorner",
+    )
+    val cardShape = RoundedCornerShape(corner)
+    val baseFill = tone(0xFF1E1E24)
+    val fillColor = if (checked) androidx.compose.ui.graphics.lerp(baseFill, accent, 0.12f) else baseFill
+    val baseBorder = tone(0xFF2C2C35)
+    val borderColor = if (checked) androidx.compose.ui.graphics.lerp(baseBorder, accent, 0.36f) else baseBorder
     Row(verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .clip(cardShape)
-            .background(tone(0xFF1B1B1F).copy(alpha = 0.92f))
-            .border(1.dp, Color.White.copy(alpha = 0.06f), cardShape)
-            .heightIn(min = 66.dp)
+            .background(fillColor)
+            .border(1.dp, borderColor, cardShape)
+            .heightIn(min = 68.dp)
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChecked)
-            .padding(horizontal = 18.dp, vertical = 12.dp)) {
+            .padding(horizontal = 18.dp, vertical = 13.dp)) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(label, color = AppText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(detail, color = AppMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
+            Text(label, color = AppText, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = AppMuted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
         }
         androidx.compose.material3.Switch(
             checked = checked,
@@ -1395,8 +1406,8 @@ internal fun OptionRow(label: String, detail: String, checked: Boolean,
                 checkedThumbColor = Color.Black,
                 checkedTrackColor = accent,
                 uncheckedThumbColor = AppMuted,
-                uncheckedTrackColor = tone(0xFF2B2B30),
-                uncheckedBorderColor = Color.White.copy(alpha = 0.14f),
+                uncheckedTrackColor = tone(0xFF2B2B32),
+                uncheckedBorderColor = tone(0xFF42424C),
             ),
         )
     }
