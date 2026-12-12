@@ -92,8 +92,9 @@ fun WelcomeScreen(onLogin: () -> Unit) {
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier.fillMaxWidth().align(Alignment.Center).padding(bottom = 120.dp),
             ) {
+                val spotifyBranding = com.music.spotui.data.preferences.SpotifyBrandingPref.on
                 Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                    painter = painterResource(if (spotifyBranding) R.drawable.ic_launcher_spotify_foreground else R.drawable.ic_launcher_foreground),
                     contentDescription = null,
                     modifier = Modifier
                         .size(120.dp)
@@ -103,11 +104,12 @@ fun WelcomeScreen(onLogin: () -> Unit) {
                             val s = 0.85f + 0.15f * v
                             scaleX = s; scaleY = s
                         }
-                        .clip(RoundedCornerShape(32.dp))
-                        .background(tone(0xFF181818)),
+                        .clip(RoundedCornerShape(34.dp))
+                        .background(tone(0xFF1A1A1E))
+                        .border(1.5.dp, AppAccent.copy(alpha = 0.28f), RoundedCornerShape(34.dp)),
                 )
                 Spacer(Modifier.height(28.dp))
-                Text(stringResource(R.string.brand_name), color = AppText, fontFamily = AppSans, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp,
+                Text(if (spotifyBranding) "Spotify" else stringResource(R.string.brand_name), color = AppText, fontFamily = AppSans, fontWeight = FontWeight.ExtraBold, fontSize = 40.sp,
                     modifier = Modifier.rise(1))
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.rise(2)) { Features() }
@@ -129,11 +131,11 @@ fun WelcomeScreen(onLogin: () -> Unit) {
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(56.dp)
                         .then(if (tv) Modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused } else Modifier)
                         .pressable(0.96f, onClick = onLogin)
-                        .clip(RoundedCornerShape(50))
-                        .then(if (focused) Modifier.border(3.dp, Color.White, RoundedCornerShape(50)) else Modifier)
+                        .clip(RoundedCornerShape(28.dp))
+                        .then(if (focused) Modifier.border(3.dp, Color.White, RoundedCornerShape(28.dp)) else Modifier)
                         .background(AppAccent),
                 ) {
                     Text(stringResource(if (choosesAccount) R.string.welcome_start else R.string.welcome_login), color = Color.Black, fontFamily = AppSans,

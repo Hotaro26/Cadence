@@ -449,16 +449,16 @@ private fun SetupSubtitle(text: String, modifier: Modifier = Modifier, size: and
 
 /** The step's main button: green and square-ish in Classic, white and rounded in Immersive (as the look step's). */
 @Composable
-private fun SetupButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier.fillMaxWidth().height(50.dp)) {
+private fun SetupButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier.fillMaxWidth().height(56.dp)) {
     val immersive = isImmersive()
     Button(
         onClick = onClick,
-        shape = if (immersive) Immersive.Button else ButtonDefaults.shape,
+        shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(containerColor = if (immersive) Color.White else AppAccent, contentColor = Color.Black),
         modifier = modifier,
     ) {
         Text(text, fontFamily = if (immersive) com.music.spotui.ui.look.ImmersiveSans else null, fontSize = 16.sp,
-            fontWeight = if (immersive) FontWeight.SemiBold else FontWeight.Bold)
+            fontWeight = FontWeight.Bold)
     }
 }
 
@@ -470,11 +470,13 @@ private fun SetupLinkButton(text: String, onClick: () -> Unit, modifier: Modifie
     }
 }
 
-/** A card of the setup: Classic's dark grey, Immersive's raised grouped-list fill. */
+/** A card of the setup: Material 3 Expressive tonal container. */
 @Composable
-private fun Modifier.setupCard(): Modifier =
-    if (isImmersive()) this.fillMaxWidth().clip(Immersive.Card).background(Immersive.Raised.copy(alpha = 0.92f))
-    else this.fillMaxWidth().background(tone(0xFF1E1E1E), RoundedCornerShape(12.dp))
+private fun Modifier.setupCard(): Modifier {
+    val shape = RoundedCornerShape(24.dp)
+    val fill = if (isImmersive()) Immersive.Raised.copy(alpha = 0.92f) else tone(0xFF1B1B1F).copy(alpha = 0.94f)
+    return this.fillMaxWidth().clip(shape).background(fill).border(1.dp, Color.White.copy(alpha = 0.07f), shape)
+}
 
 /** A card of the intro and extensions steps: an accent icon, a title and a line of detail. */
 @Composable
@@ -483,11 +485,11 @@ private fun InfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title
     val accent = if (immersive) Immersive.Accent else AppAccent
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.setupCard().padding(16.dp),
+        modifier = modifier.setupCard().padding(18.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(40.dp).background(accent.copy(alpha = 0.15f), RoundedCornerShape(10.dp)),
+            modifier = Modifier.size(46.dp).background(accent.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
         ) { Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp)) }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             CardTitle(title)

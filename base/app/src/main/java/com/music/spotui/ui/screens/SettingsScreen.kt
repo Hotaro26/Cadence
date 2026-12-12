@@ -154,22 +154,28 @@ fun SettingsScreen(navController: NavController) {
         // account, then the sources that play and download), then how it is listened to, then the app.
         val tabs = listOf(R.string.settings_section_playback, R.string.settings_sources_tab, R.string.settings_section_lyrics, R.string.settings_section_downloads,
             R.string.settings_tab_appearance, R.string.settings_tab_about, R.string.accounts_title, R.string.settings_section_library)
-        androidx.compose.material3.ScrollableTabRow(
-            selectedTabIndex = TAB_ORDER.indexOf(tab).coerceAtLeast(0), containerColor = Color.Transparent, contentColor = AppText, edgePadding = 12.dp,
-            indicator = { positions ->
-                androidx.compose.material3.TabRowDefaults.SecondaryIndicator(
-                    Modifier.tabIndicatorOffset(positions[TAB_ORDER.indexOf(tab).coerceAtLeast(0)]), color = com.music.spotui.ui.theme.AppAccent)
-            },
-            divider = { HorizontalDivider(color = tone(0xFF2A2A2A)) },
+        androidx.compose.foundation.lazy.LazyRow(
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            TAB_ORDER.forEach { i ->
-                androidx.compose.material3.Tab(
-                    selected = tab == i, onClick = { tab = i },
-                    text = { Text(stringResource(tabs[i]), fontSize = 14.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) },
-                    selectedContentColor = AppText, unselectedContentColor = AppMuted,
+            items(TAB_ORDER.size) { idx ->
+                val i = TAB_ORDER[idx]
+                val selected = tab == i
+                val accent = com.music.spotui.ui.theme.AppAccent
+                Text(
+                    text = stringResource(tabs[i]),
+                    color = if (selected) Color.Black else AppText,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) accent else tone(0xFF232328))
+                        .clickable { tab = i }
+                        .padding(horizontal = 16.dp, vertical = 9.dp),
                 )
             }
         }
+        HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
             // The first source of each order, when it is an extension announcing settings in that tab.
             val registry by com.music.spotui.extensions.Extensions.registry.collectAsStateWithLifecycle()
@@ -546,12 +552,18 @@ fun SettingsScreen(navController: NavController) {
                 checked = com.music.spotui.data.preferences.HideAudiobooksPref.on,
                 onChecked = { com.music.spotui.data.preferences.HideAudiobooksPref.set(ctx, it) },
             )
-            // Material You: the wallpaper's accent (Android 12+), in place of the one picked below.
+            // Material You: the wallpaper's accent (Android 12+), replacing Spotify green.
             if (com.music.spotui.data.preferences.DynamicColorPref.available) OptionRow(
                 label = stringResource(R.string.settings_dynamic_color_title),
                 detail = stringResource(R.string.settings_dynamic_color_detail),
                 checked = com.music.spotui.data.preferences.DynamicColorPref.on,
                 onChecked = { com.music.spotui.data.preferences.DynamicColorPref.set(ctx, it) },
+            )
+            OptionRow(
+                label = "Spotify branding",
+                detail = "Use Spotify launcher icon, app name, and welcome logo",
+                checked = com.music.spotui.data.preferences.SpotifyBrandingPref.on,
+                onChecked = { com.music.spotui.data.preferences.SpotifyBrandingPref.set(ctx, it) },
             )
             if (!com.music.spotui.data.preferences.DynamicColorPref.active) AccentRow(com.music.spotui.data.preferences.Look.CLASSIC)
             OptionRow(
@@ -705,8 +717,25 @@ private fun SourcesBlock(action: app.myspoti.extensions.Action, navController: N
 
 @Composable
 internal fun Section(title: Int) {
-    Text(stringResource(title).uppercase(), color = com.music.spotui.ui.theme.AppAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-        letterSpacing = 1.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 8.dp),
+    ) {
+        Box(
+            Modifier
+                .size(width = 4.dp, height = 14.dp)
+                .clip(RoundedCornerShape(50))
+                .background(com.music.spotui.ui.theme.AppAccent)
+        )
+        Spacer(Modifier.size(8.dp))
+        Text(
+            stringResource(title).uppercase(),
+            color = com.music.spotui.ui.theme.AppAccent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.1.sp,
+        )
+    }
 }
 
 @Composable
@@ -1330,15 +1359,34 @@ private fun RemoveDownloadsRow() {
 @Composable
 internal fun OptionRow(label: String, detail: String, checked: Boolean,
     enabled: Boolean = true, onChecked: (Boolean) -> Unit) {
+    val cardShape = RoundedCornerShape(22.dp)
+    val accent = com.music.spotui.ui.theme.AppAccent
     Row(verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .clip(cardShape)
+            .background(tone(0xFF1B1B1F).copy(alpha = 0.92f))
+            .border(1.dp, Color.White.copy(alpha = 0.06f), cardShape)
+            .heightIn(min = 66.dp)
             .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChecked)
-            .padding(horizontal = 20.dp, vertical = 10.dp)) {
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-            Text(label, color = AppText, fontSize = 16.sp)
-            Text(detail, color = AppMuted, fontSize = 12.sp)
+            .padding(horizontal = 18.dp, vertical = 12.dp)) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, color = AppText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = AppMuted, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        androidx.compose.material3.Switch(checked = checked, enabled = enabled, onCheckedChange = null)
+        androidx.compose.material3.Switch(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = null,
+            colors = androidx.compose.material3.SwitchDefaults.colors(
+                checkedThumbColor = Color.Black,
+                checkedTrackColor = accent,
+                uncheckedThumbColor = AppMuted,
+                uncheckedTrackColor = tone(0xFF2B2B30),
+                uncheckedBorderColor = Color.White.copy(alpha = 0.14f),
+            ),
+        )
     }
 }
 
@@ -1390,7 +1438,7 @@ private fun AboutRow() {
 internal fun shareDiagnosticReport(context: android.content.Context, file: java.io.File) {
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(android.content.Intent.EXTRA_SUBJECT, "Revera diagnostic report")
+        putExtra(android.content.Intent.EXTRA_SUBJECT, "Cadence diagnostic report")
     }
     val uri = runCatching {
         androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -1400,7 +1448,7 @@ internal fun shareDiagnosticReport(context: android.content.Context, file: java.
         send.putExtra(android.content.Intent.EXTRA_STREAM, uri)
         send.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     } else {
-        send.putExtra(android.content.Intent.EXTRA_TEXT, "Revera diagnostic report: ${file.absolutePath}")
+        send.putExtra(android.content.Intent.EXTRA_TEXT, "Cadence diagnostic report: ${file.absolutePath}")
     }
     context.startActivity(android.content.Intent.createChooser(send, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
 }

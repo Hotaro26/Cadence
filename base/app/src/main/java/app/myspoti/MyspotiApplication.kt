@@ -84,7 +84,7 @@ class MyspotiApplication : Application() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             app.myspoti.host.android.MyspotiRuntime.api.ready.first { it }
             if (!getSharedPreferences("myspoti_prefs", MODE_PRIVATE).getBoolean("LoggedIn", false)) return@launch
-            val api = com.music.spotui.data.api.Api()
+            val api = com.music.spotui.di.Graph.api
             launch { runCatching { api.getLibraryRoot().collect {} } }
             launch { runCatching { api.getLikedPage().collect {} } }
         }

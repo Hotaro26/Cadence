@@ -49,10 +49,25 @@ object DynamicColorPref {
      * same tone Material's dynamic dark scheme gives its primary colour (system_accent1_200).
      */
     fun accent(): Color? {
-        if (!on || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S || LookPref.look != Look.CLASSIC) return null
+        if (!on || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return null
         cached?.let { return it }
         return runCatching { Color(com.music.spotui.di.Graph.app.getColor(android.R.color.system_accent1_200)) }
             .getOrNull()?.also { cached = it }
+    }
+}
+
+/** Switch launcher icon, app name, and splash/welcome logo between Revera and Spotify branding. */
+object SpotifyBrandingPref {
+    private const val KEY = "spotify_branding"
+    private fun prefs(c: Context) = c.getSharedPreferences("myspoti_prefs", Context.MODE_PRIVATE)
+
+    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, false))
+        private set
+
+    fun set(c: Context, value: Boolean) {
+        on = value
+        prefs(c).edit().putBoolean(KEY, value).apply()
+        com.music.spotui.data.api.SupportReminder.applyBrandingIcon(c)
     }
 }
 

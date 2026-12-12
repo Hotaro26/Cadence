@@ -598,7 +598,7 @@ fun SumUpLibraryScreen(
                     modifier = Modifier.padding(20.dp, 16.dp, 20.dp, 4.dp),
                 )
             }
-            items(followedArtists) { artist ->
+            items(followedArtists, key = { "list:${it.id}" }) { artist ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.pressable(0.96f) { navController.navigate(artistRoute(artist.name, artist.id)) }
@@ -831,7 +831,7 @@ fun LibraryGridScreen(
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            items(followedArtists) { artist ->
+            items(followedArtists, key = { "grid:${it.id}" }) { artist ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.pressable(0.96f) { navController.navigate(artistRoute(artist.name, artist.id)) }

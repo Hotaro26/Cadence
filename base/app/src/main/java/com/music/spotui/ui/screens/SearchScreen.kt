@@ -240,7 +240,7 @@ fun SumUpSearchScreen(
                         )
                     }
                 }
-                items(recents.size) { i ->
+                items(recents.size, key = { i -> "${recents[i].type}:${recents[i].key}:$i" }) { i ->
                     val item = recents[i]
                     val row: @Composable () -> Unit = { RecentItemRow(
                         item = item,
@@ -284,7 +284,7 @@ fun SumUpSearchScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 8.dp),
                 ) {
-                    items(suggestions.size) { i ->
+                    items(suggestions.size, key = { i -> "sug:${suggestions[i]}" }) { i ->
                         val q = suggestions[i]
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -305,7 +305,7 @@ fun SumUpSearchScreen(
                 SearchStatus(text, loading, failed) { searchViewModel.retry() }
             }
             if (filter == SearchFilter.Profiles) {
-                items(profiles.size) { i ->
+                items(profiles.size, key = { i -> "prof:${profiles[i].uri}:$i" }) { i ->
                     val u = profiles[i]
                     SearchProfileRow(u.title, u.images.firstOrNull()?.url) {
                         dismissKeyboard()
@@ -355,7 +355,7 @@ fun SumUpSearchScreen(
             if (com.music.spotui.data.api.Features.PODCASTS && (filter == SearchFilter.Top || filter == SearchFilter.Podcasts)) {
             if (results.shows.isNotEmpty()) {
                 item { SearchSectionHeader(stringResource(R.string.assisted_curation_search_filter_podcasts)) }
-                items(results.shows.size) { i ->
+                items(results.shows.size, key = { i -> "show:${results.shows[i].id}:$i" }) { i ->
                     val show = results.shows[i]
                     SearchShowRow(show) {
                         recordRecent(com.music.spotui.data.preferences.RecentItem(
@@ -371,7 +371,7 @@ fun SumUpSearchScreen(
             }
             if (results.episodes.isNotEmpty()) {
                 item { SearchSectionHeader(stringResource(R.string.assisted_curation_search_filter_episodes)) }
-                items(results.episodes.size) { i ->
+                items(results.episodes.size, key = { i -> "ep:${results.episodes[i].id}:$i" }) { i ->
                     val ep = results.episodes[i]
                     SearchSongRow(ep, searchViewModel, onPlayed = {
                         recordRecent(ep.toRecentItem())

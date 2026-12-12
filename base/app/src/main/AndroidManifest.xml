@@ -225,6 +225,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".ui.LauncherSpotify"
+            android:targetActivity="app.myspoti.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:label="Spotify"
+            android:theme="@style/Theme.SpotifySplash"
+            android:icon="@mipmap/ic_launcher_spotify"
+            android:roundIcon="@mipmap/ic_launcher_spotify">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Spotify's account pages, in a browser that shares the app's sign-in. -->
         <activity

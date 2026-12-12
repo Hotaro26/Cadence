@@ -3567,12 +3567,14 @@ object SongPlayer {
         // what makes a tap slower than a skip (963 vs 554 ms then) — keeping it unconditional keeps
         // "a device that took playback is pulled back at once" (beta.7 behaviour). The timing stays
         // in the log because the day it becomes slow, that line says so.
-        devicesFreshUntil = 0L
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        if (nowElapsed < devicesFreshUntil && _activeDevice.value == null) return
         val started = System.currentTimeMillis()
         kotlinx.coroutines.withTimeoutOrNull(DEVICES_WAIT_MS) { runCatching { api.devices.refresh() } }
         Log.i(TAG, "device list read in ${System.currentTimeMillis() - started} ms")
         val active = api.devices.devices.value.firstOrNull { it.active }
         _activeDevice.value = active?.takeIf { !it.local }?.let { ConnectDevice(it.id, it.name, it.type, false, true) }
+        if (_activeDevice.value == null) devicesFreshUntil = android.os.SystemClock.elapsedRealtime() + DEVICES_FRESH_MS
         MyspotiRuntime.spotify.player.remoteControl = _activeDevice.value != null
         val remote = _activeDevice.value ?: return
         if (remote.id == chosenRemote) return

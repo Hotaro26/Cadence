@@ -75,17 +75,7 @@ fun App() {
     // Genius's explanations of the song playing, read while it starts: ready when the lyrics open.
     val geniusLang = com.music.spotui.ui.components.readerLanguage()
     val playingUri = com.music.spotui.di.SongPlayer.nowPlaying.value.uri
-    val playingCover = com.music.spotui.di.Graph.currentSongState.coverUri.value
-    val liveCoverPalette = com.music.spotui.ui.look.rememberArtworkColors(playingCover.takeIf { it.isNotBlank() })
-    val targetTrackAccent = remember(liveCoverPalette, playingCover) {
-        if (playingCover.isBlank()) null else com.music.spotui.ui.immersive.Immersive.accentFromPalette(liveCoverPalette.colors)
-    }
-    val animatedTrackAccent by androidx.compose.animation.animateColorAsState(
-        targetValue = targetTrackAccent ?: androidx.compose.ui.graphics.Color(0xFFFF4F7B),
-        animationSpec = androidx.compose.animation.core.tween(750),
-        label = "appTrackAccent",
-    )
-    com.music.spotui.ui.immersive.Immersive.trackAccent = if (targetTrackAccent != null) animatedTrackAccent else null
+    TrackAccentUpdater()
     LaunchedEffect(playingUri) {
         if (!playingUri.startsWith("spotify:track:")) return@LaunchedEffect
         kotlinx.coroutines.delay(2_000) // the song's own loads first
@@ -301,7 +291,10 @@ private fun UpdateDialog(
                 .padding(horizontal = 24.dp, vertical = 28.dp),
         ) {
             androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(app.myspoti.engine.R.drawable.ic_launcher_foreground),
+                painter = androidx.compose.ui.res.painterResource(
+                    if (com.music.spotui.data.preferences.SpotifyBrandingPref.on) app.myspoti.engine.R.drawable.ic_launcher_spotify_foreground
+                    else app.myspoti.engine.R.drawable.ic_launcher_foreground
+                ),
                 contentDescription = null,
                 modifier = Modifier.size(72.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                     .background(tone(0xFF181818)),
@@ -363,4 +356,19 @@ private fun UpdateDialog(
             )
         }
     }
+}
+
+@Composable
+private fun TrackAccentUpdater() {
+    val playingCover = com.music.spotui.di.Graph.currentSongState.coverUri.value
+    val liveCoverPalette = com.music.spotui.ui.look.rememberArtworkColors(playingCover.takeIf { it.isNotBlank() })
+    val targetTrackAccent = remember(liveCoverPalette, playingCover) {
+        if (playingCover.isBlank()) null else com.music.spotui.ui.immersive.Immersive.accentFromPalette(liveCoverPalette.colors)
+    }
+    val animatedTrackAccent by androidx.compose.animation.animateColorAsState(
+        targetValue = targetTrackAccent ?: androidx.compose.ui.graphics.Color(0xFFFF4F7B),
+        animationSpec = androidx.compose.animation.core.tween(750),
+        label = "appTrackAccent",
+    )
+    com.music.spotui.ui.immersive.Immersive.trackAccent = if (targetTrackAccent != null) animatedTrackAccent else null
 }

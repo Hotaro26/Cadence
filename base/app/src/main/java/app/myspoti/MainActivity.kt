@@ -117,6 +117,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (com.music.spotui.data.preferences.SpotifyBrandingPref.on) {
+            setTheme(R.style.Theme_SpotifySplash)
+        }
         super.onCreate(savedInstanceState)
         // Edge to edge on every Android version (15+ enforces it, 14 and older do not): the pages draw
         // under the status bar and handle its inset, otherwise a band of the window's colour sits

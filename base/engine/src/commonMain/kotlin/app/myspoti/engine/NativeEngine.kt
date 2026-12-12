@@ -250,6 +250,7 @@ class NativeEngine(
         spclient = "https://" + (ap.spclient.firstOrNull()?.substringBefore(':') ?: throw EngineException.Protocol("apresolve: no spclient"))
         resolver.spclient = spclient
         licences.spclient = spclient
+        jobs += scope.launch { runCatching { licences.channel().serviceCertificate() } }
         deviceId = env.randomHex(40)
         sessionId = env.nowMs().toString()
 
@@ -801,12 +802,18 @@ class NativeEngine(
             playback
         } finally {
             pending?.cancel()
-            if (acknowledgeAtMs != null) ackCommand(acknowledgeAtMs)
-            finalizeOutgoing(outgoing, state.id)
+            if (acknowledgeAtMs != null || outgoing != null) {
+                scope.launch {
+                    if (acknowledgeAtMs != null) runCatching { ackCommand(acknowledgeAtMs) }
+                    finalizeOutgoing(outgoing, state.id)
+                }
+            }
         }
-        putState(p, "before_track_load", position, previousPosition, speed = 0)
-        melody(listOf(Bodies.melodyMessage("jssdk_playback_start", Reports.playbackStart(p, sessionId))), "harmony:${config.sdkVersion}")
-        timeline.opened(p, volume)
+        scope.launch {
+            runCatching { putState(p, "before_track_load", position, previousPosition, speed = 0) }
+            runCatching { melody(listOf(Bodies.melodyMessage("jssdk_playback_start", Reports.playbackStart(p, sessionId))), "harmony:${config.sdkVersion}") }
+            runCatching { timeline.opened(p, volume) }
+        }
     }
 
     /**

@@ -467,25 +467,27 @@ class Api constructor(
         emit(Response.Loading())
         if (query.isBlank()) { emit(Response.Success(SearchResults())); return@flow }
         if (!readyToRead()) { emit(Response.Error(notSignedIn())); return@flow }
-        val music = searchRequest { api.search.all(query, limit = 20) }.getOrElse {
-            Log.e("Api", "searchEverything failed", it); emit(Response.Error(it.message ?: "error")); return@flow
+        coroutineScope {
+            val musicDeferred = async { searchRequest { api.search.all(query, limit = 20) } }
+            val showsDeferred = async { searchRequest { api.search.shows(query, limit = 12).items }.getOrDefault(emptyList()) }
+            val episodesDeferred = async { searchRequest { api.search.episodes(query, limit = 12).items }.getOrDefault(emptyList()) }
+            val music = musicDeferred.await().getOrElse {
+                Log.e("Api", "searchEverything failed", it); emit(Response.Error(it.message ?: "error")); return@coroutineScope
+            }
+            val base = SearchResults(
+                songs = music.tracks.items.map(::songOf),
+                albums = music.albums.items.map(::albumOf),
+                artists = music.artists.items.map(::artistOf),
+                playlists = music.playlists.items.map(::playlistEntry),
+            )
+            emit(Response.Success(base))
+            val shows = showsDeferred.await()
+            val episodes = episodesDeferred.await()
+            if (shows.isNotEmpty() || episodes.isNotEmpty()) emit(Response.Success(base.copy(
+                shows = shows.map { PodcastModel(it.uri.substringAfterLast(':'), it.title, it.subtitle.orEmpty(), cover(it.images)) },
+                episodes = episodes.map(::episodeSong),
+            )))
         }
-        val base = SearchResults(
-            songs = music.tracks.items.map(::songOf),
-            albums = music.albums.items.map(::albumOf),
-            artists = music.artists.items.map(::artistOf),
-            playlists = music.playlists.items.map(::playlistEntry),
-        )
-        emit(Response.Success(base))
-        val (shows, episodes) = coroutineScope {
-            val s = async { searchRequest { api.search.shows(query, limit = 12).items }.getOrDefault(emptyList()) }
-            val e = async { searchRequest { api.search.episodes(query, limit = 12).items }.getOrDefault(emptyList()) }
-            s.await() to e.await()
-        }
-        if (shows.isNotEmpty() || episodes.isNotEmpty()) emit(Response.Success(base.copy(
-            shows = shows.map { PodcastModel(it.uri.substringAfterLast(':'), it.title, it.subtitle.orEmpty(), cover(it.images)) },
-            episodes = episodes.map(::episodeSong),
-        )))
     }
 
     // ── Podcasts ──
@@ -1199,18 +1201,28 @@ class Api constructor(
 
     private object CanvasCache {
         class Entry(val value: String?)
-        val map = java.util.concurrent.ConcurrentHashMap<String, Entry>()
+        private const val MAX_ENTRIES = 256
+        val map: MutableMap<String, Entry> = java.util.Collections.synchronizedMap(
+            object : java.util.LinkedHashMap<String, Entry>(64, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?) = size > MAX_ENTRIES
+            }
+        )
     }
+
+    @Volatile private var cachedAccount: com.music.spotui.data.entity.AccountModel? = null
 
     /** The signed-in account (name, avatar, plan). Spotify does not give the e-mail to the Web Player. */
     suspend fun getAccount(): Flow<Response<com.music.spotui.data.entity.AccountModel>> = flow {
+        cachedAccount?.let { emit(Response.Success(it)); return@flow }
         emit(Response.Loading())
         if (!ready()) { emit(Response.Error(notSignedIn())); return@flow }
         runCatching { api.users.me() }.fold(
             onSuccess = { u ->
-                emit(Response.Success(com.music.spotui.data.entity.AccountModel(
+                val model = com.music.spotui.data.entity.AccountModel(
                     name = u.name, email = "", imageUrl = cover(u.images), plan = if (u.premium) "Premium" else "Free",
-                )))
+                )
+                cachedAccount = model
+                emit(Response.Success(model))
             },
             onFailure = { Log.e("Api", "getAccount failed", it); emit(Response.Error(it.message ?: "error")) },
         )

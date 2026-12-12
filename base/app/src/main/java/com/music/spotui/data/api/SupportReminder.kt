@@ -69,8 +69,8 @@ object SupportReminder {
     /** The accent chosen for a look. */
     fun accentOf(look: Look): Accent = if (look == Look.IMMERSIVE) immersiveAccent else classicAccent
 
-    /** The colour the active look uses for its accent (Spotify green unless another was chosen in Settings). */
-    val accentColor: Color get() = accentOf(LookPref.look).color
+    /** The colour the active look uses for its accent (Monet dynamic colour if enabled, else Spotify green or chosen accent). */
+    val accentColor: Color get() = com.music.spotui.data.preferences.DynamicColorPref.accent() ?: accentOf(LookPref.look).color
 
     /** When the next reminder is due. */
     fun nextAt(firstSeen: Long, lastShown: Long, level: Level, supportedAt: Long): Long = when (level) {
@@ -142,10 +142,20 @@ object SupportReminder {
         applyIconAliases(context, value)
     }
 
+    fun applyBrandingIcon(context: Context) {
+        applyIconAliases(context, icon)
+    }
+
     private fun applyIconAliases(context: Context, value: Accent) {
         val pm = context.packageManager
+        val spotifyBranding = com.music.spotui.data.preferences.SpotifyBrandingPref.on
+        pm.setComponentEnabledSetting(
+            ComponentName(context, "app.myspoti.engine.ui.LauncherSpotify"),
+            if (spotifyBranding) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP,
+        )
         for (a in Accent.entries) {
-            val state = if (a == value) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            val state = if (!spotifyBranding && a == value) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             pm.setComponentEnabledSetting(ComponentName(context, aliasOf(a)), state, PackageManager.DONT_KILL_APP)
         }
         icon = value

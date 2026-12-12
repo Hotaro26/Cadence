@@ -56,12 +56,14 @@ fun AboutSheet(onDismiss: () -> Unit) {
     ) {
         Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 20.dp)) {
+                val spotifyBranding = com.music.spotui.data.preferences.SpotifyBrandingPref.on
                 Image(
-                    painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
+                    painterResource(if (spotifyBranding) R.drawable.ic_launcher_spotify_foreground else R.drawable.ic_launcher_foreground),
+                    contentDescription = null,
                     modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(tone(0xFF121212)),
                 )
                 Column(Modifier.padding(start = 14.dp)) {
-                    Text("Revera", color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(if (spotifyBranding) "Spotify" else "Cadence", color = AppText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text("${stringResource(R.string.settings_item_version_title)} ${BuildConfig.VERSION_NAME}",
                         color = AppMuted, fontSize = 13.sp)
                 }

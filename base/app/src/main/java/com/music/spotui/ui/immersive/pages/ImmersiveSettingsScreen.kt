@@ -1086,10 +1086,13 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                 )
             }
             row { com.music.spotui.ui.components.HeaderFontControls(Immersive.Text, Immersive.TextSecondary) }
-            // Material You is the Classic look's: this look's colours come from the playing cover.
-            if (look == com.music.spotui.data.preferences.Look.CLASSIC && com.music.spotui.data.preferences.DynamicColorPref.available) row {
+            if (com.music.spotui.data.preferences.DynamicColorPref.available) row {
                 ImmersiveSwitchRow(stringResource(R.string.settings_dynamic_color_title), checked = com.music.spotui.data.preferences.DynamicColorPref.on,
                     onChecked = { com.music.spotui.data.preferences.DynamicColorPref.set(ctx, it) }, detail = stringResource(R.string.settings_dynamic_color_detail))
+            }
+            row {
+                ImmersiveSwitchRow("Spotify branding", checked = com.music.spotui.data.preferences.SpotifyBrandingPref.on,
+                    onChecked = { com.music.spotui.data.preferences.SpotifyBrandingPref.set(ctx, it) }, detail = "Use Spotify launcher icon, app name, and welcome logo")
             }
             row {
                 ImmersiveSwitchRow(stringResource(R.string.settings_system_font_title), checked = com.music.spotui.data.preferences.AppFontPref.system,
