@@ -3267,21 +3267,22 @@ object SongPlayer {
         seekAt = now
         seekUntil = now + SEEK_HOLD_MS
         reconcileAfter(seekEnded, SEEK_HOLD_MS)
-        // The newest seek only: a drag that ends while the last one is still on its way replaces it.
+        // Coalesce rapid seeks cleanly so in-flight seeks aren't cancelled mid-command.
         val seq = ++seekSeq
         seekJob?.cancel()
         seekJob = scope.launch {
+            kotlinx.coroutines.delay(65)
+            if (seq != seekSeq) return@launch
             try {
-                // Sent once more when the page does not show it (busy, a slow network); after that
-                // the page's word stands, wherever it is.
                 repeat(2) { attempt ->
-                    runCatching { kotlinx.coroutines.withTimeoutOrNull(SEEK_SEND_MS) { api.player.seek(ms) } }
+                    if (seq != seekSeq) return@launch
+                    runCatching { kotlinx.coroutines.withTimeoutOrNull(SEEK_SEND_MS) { api.player.seek(seekTarget) } }
                         .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; Log.w(TAG, "seek failed: ${it.message}") }
                     val landed = kotlinx.coroutines.withTimeoutOrNull(SEEK_CHECK_MS) {
                         api.player.state.first { it != null && (it.item?.uri != seekUri || seekLanded(it)) }
                     }
-                    if (landed != null) return@launch
-                    Log.w(TAG, "seek to $ms not taken by the page${if (attempt == 0) ": sent again" else ""}")
+                    if (landed != null || seq != seekSeq) return@launch
+                    Log.w(TAG, "seek to $seekTarget not taken by the page${if (attempt == 0) ": sent again" else ""}")
                 }
             } finally {
                 if (seq == seekSeq) {

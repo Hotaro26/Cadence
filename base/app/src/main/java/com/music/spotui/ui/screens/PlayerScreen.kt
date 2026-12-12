@@ -239,6 +239,7 @@ fun PlayerScreen(navController: NavController) {
     val classicSlideX = remember { androidx.compose.animation.core.Animatable(0f) }
     val classicSlideAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
     var classicLastRewindMs by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var pendingStepDir by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val classicStepAnim: (Int) -> Unit = remember(titleScope) {
         { dir ->
             val now = android.os.SystemClock.elapsedRealtime()
@@ -253,20 +254,20 @@ fun PlayerScreen(navController: NavController) {
                 }
             } else {
                 classicLastRewindMs = 0L
-                titleScope.launch {
-                    classicSlideAlpha.snapTo(1f)
-                    classicSlideX.snapTo(0f)
-                    launch {
-                        classicSlideAlpha.animateTo(0.65f, androidx.compose.animation.core.tween(110, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                    }
-                    classicSlideX.animateTo(dir * 0.35f, androidx.compose.animation.core.tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                    classicSlideX.snapTo(-dir * 0.25f)
-                    launch {
-                        classicSlideAlpha.animateTo(1f, androidx.compose.animation.core.tween(140, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                    }
-                    classicSlideX.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 520f))
-                }
+                pendingStepDir = dir
             }
+        }
+    }
+    LaunchedEffect(songCoverUri) {
+        val dir = pendingStepDir
+        if (dir != 0) {
+            pendingStepDir = 0
+            classicSlideAlpha.snapTo(0.75f)
+            classicSlideX.snapTo(-dir * 0.28f)
+            launch {
+                classicSlideAlpha.animateTo(1f, androidx.compose.animation.core.tween(160, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            }
+            classicSlideX.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 520f))
         }
     }
     LaunchedEffect(songId) {
