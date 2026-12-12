@@ -166,9 +166,16 @@ class MainActivity : AppCompatActivity() {
                                 onBack = { choosingAccount = false },
                                 onDone = { accountDone() },
                             )
-                            else -> WelcomeScreen(onLogin = {
-                                if (com.music.spotui.ui.screens.Onboarding.welcomeChoosesAccount(tv)) choosingAccount = true else showLogin()
-                            })
+                            else -> WelcomeScreen(
+                                onLogin = {
+                                    com.music.spotui.ui.screens.Setup.fullFlow = false
+                                    showLogin()
+                                },
+                                onOnboarding = {
+                                    com.music.spotui.ui.screens.Setup.fullFlow = true
+                                    choosingAccount = true
+                                },
+                            )
                         }
                         // The sign-in page opening (the app's own screen, never a white page) or not coming (an
                         // error with Try again, never a page that stays blank): over whatever is under it.

@@ -553,16 +553,16 @@ fun SettingsScreen(navController: NavController) {
                 onChecked = { com.music.spotui.data.preferences.HideAudiobooksPref.set(ctx, it) },
             )
             OptionRow(
-                label = "Hide Friends Activity",
-                detail = "Hide the Friends Activity button from the home header",
-                checked = com.music.spotui.data.preferences.HideFriendsPref.on,
-                onChecked = { com.music.spotui.data.preferences.HideFriendsPref.set(ctx, it) },
+                label = "Friends Activity",
+                detail = "Show the Friends Activity button in the home header",
+                checked = com.music.spotui.data.preferences.ShowFriendsPref.on,
+                onChecked = { com.music.spotui.data.preferences.ShowFriendsPref.set(ctx, it) },
             )
             OptionRow(
-                label = "Hide What's New",
-                detail = "Hide the What's New bell from the home header",
-                checked = com.music.spotui.data.preferences.HideWhatsNewPref.on,
-                onChecked = { com.music.spotui.data.preferences.HideWhatsNewPref.set(ctx, it) },
+                label = "What's New",
+                detail = "Show the What's New bell in the home header",
+                checked = com.music.spotui.data.preferences.ShowWhatsNewPref.on,
+                onChecked = { com.music.spotui.data.preferences.ShowWhatsNewPref.set(ctx, it) },
             )
             // Material You: the wallpaper's accent (Android 12+), replacing Spotify green.
             if (com.music.spotui.data.preferences.DynamicColorPref.available) OptionRow(
@@ -619,6 +619,7 @@ fun SettingsScreen(navController: NavController) {
             if (tab == 5) {
             Section(R.string.settings_section_app)
             AboutRow()
+            DeveloperInfoCard(ctx)
             // A18: the launch check can be turned off; the manual check below keeps working.
             OptionRow(
                 label = stringResource(R.string.settings_auto_update_title),
@@ -1417,6 +1418,51 @@ internal fun OptionRow(label: String, detail: String, checked: Boolean,
  * The installed version with a refresh button: it asks GitHub right now (no cache), shows the
  * answer and the time of the last check. A newer release opens the update card on tap.
  */
+@Composable
+private fun DeveloperInfoCard(ctx: android.content.Context) {
+    val cardShape = RoundedCornerShape(22.dp)
+    val accent = com.music.spotui.ui.theme.AppAccent
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .clip(cardShape)
+            .background(tone(0xFF1E1E24))
+            .border(1.dp, tone(0xFF2C2C35), cardShape)
+            .clickable {
+                ctx.startActivity(
+                    android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://github.com/Hotaro26/Cadence"),
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text("Developer", color = AppText, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Hotaro26 · Cadence (GPL-3.0, based on Myspoti & Revera)",
+                color = AppMuted,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        Text(
+            "GitHub",
+            color = Color.Black,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(accent)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
+}
+
 @Composable
 private fun AboutRow() {
     val ctx = androidx.compose.ui.platform.LocalContext.current

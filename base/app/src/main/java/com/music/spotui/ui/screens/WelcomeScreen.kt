@@ -73,7 +73,7 @@ import kotlin.math.sin
  * the button rise into place one after the other, over a soft green light that drifts.
  */
 @Composable
-fun WelcomeScreen(onLogin: () -> Unit) {
+fun WelcomeScreen(onLogin: () -> Unit, onOnboarding: () -> Unit = {}) {
     // One entrance per part, a beat apart: logo, name, features, button.
     val parts = remember { List(4) { Animatable(0f) } }
     LaunchedEffect(Unit) {
@@ -123,7 +123,7 @@ fun WelcomeScreen(onLogin: () -> Unit) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val tv = remember { com.music.spotui.ui.tv.Tv.isTv(ctx) }
                 // The account is chosen before any sign-in: Spotify's is no longer the first thing asked.
-                val choosesAccount = Onboarding.welcomeChoosesAccount(tv)
+                val choosesAccount = false
                 val focus = remember { androidx.compose.ui.focus.FocusRequester() }
                 var focused by remember { mutableStateOf(false) }
                 if (tv) LaunchedEffect(Unit) { delay(300); runCatching { focus.requestFocus() } }
@@ -140,6 +140,21 @@ fun WelcomeScreen(onLogin: () -> Unit) {
                 ) {
                     Text(stringResource(if (choosesAccount) R.string.welcome_start else R.string.welcome_login), color = Color.Black, fontFamily = AppSans,
                         fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                }
+                if (!tv) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .padding(top = 10.dp)
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .pressable(0.96f, onClick = onOnboarding)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(tone(0xFF1E1E24))
+                            .border(1.dp, tone(0xFF2C2C35), RoundedCornerShape(28.dp)),
+                    ) {
+                        Text("Onboarding setup", color = AppText, fontFamily = AppSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    }
                 }
                 // Or the whole setup of another device of the user's, by its QR code (same Wi-Fi).
                 var passing by remember { mutableStateOf(false) }

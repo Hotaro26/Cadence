@@ -78,11 +78,11 @@ object SpotifyBrandingPref {
     }
 }
 
-/** Hide Friends Activity button from the home header. */
-object HideFriendsPref {
-    private const val KEY = "hide_friends_activity"
+/** Show Friends Activity button in the home header (on by default). */
+object ShowFriendsPref {
+    private const val KEY = "show_friends_activity"
     private fun prefs(c: Context) = c.getSharedPreferences("myspoti_prefs", Context.MODE_PRIVATE)
-    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, false))
+    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, true))
         private set
     fun set(c: Context, value: Boolean) {
         on = value
@@ -90,11 +90,11 @@ object HideFriendsPref {
     }
 }
 
-/** Hide What's New bell button from the home header. */
-object HideWhatsNewPref {
-    private const val KEY = "hide_whats_new"
+/** Show What's New bell button in the home header (on by default). */
+object ShowWhatsNewPref {
+    private const val KEY = "show_whats_new"
     private fun prefs(c: Context) = c.getSharedPreferences("myspoti_prefs", Context.MODE_PRIVATE)
-    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, false))
+    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, true))
         private set
     fun set(c: Context, value: Boolean) {
         on = value

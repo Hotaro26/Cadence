@@ -95,9 +95,15 @@ object Setup {
     private const val KEY = "SetupDone"
     private const val EXTENSIONS_KEY = "SetupExtensionsSeen"
     private const val ACCOUNT_KEY = "SetupAccountSeen"
-    /** The permissions step, the sound quality one, the look one, the music account one or the extensions one (each new step is shown once after the update too). */
-    fun needed(context: Context) = !permissionsDone(context) || !com.music.spotui.data.preferences.isQualityChosen(context) ||
-        !com.music.spotui.data.preferences.LookPref.isChosen(context) || !extensionsSeen(context) || !accountSeen(context)
+    var fullFlow by mutableStateOf(false)
+
+    /** By default, only permissions are needed after login; fullFlow runs the complete multi-step onboarding. */
+    fun needed(context: Context) = if (fullFlow) {
+        !permissionsDone(context) || !com.music.spotui.data.preferences.isQualityChosen(context) ||
+            !com.music.spotui.data.preferences.LookPref.isChosen(context) || !extensionsSeen(context) || !accountSeen(context)
+    } else {
+        !permissionsDone(context)
+    }
     fun accountSeen(context: Context) = prefs(context).getBoolean(ACCOUNT_KEY, false)
     fun setAccountSeen(context: Context) = prefs(context).edit().putBoolean(ACCOUNT_KEY, true).apply()
     fun permissionsDone(context: Context) = prefs(context).getBoolean(KEY, false)
@@ -109,7 +115,8 @@ object Setup {
      * see [Onboarding]), the sound quality, the permissions, then the extensions (last, so the end of
      * the setup leads straight to their page); each skipped when done before an update.
      */
-    internal fun steps(context: Context): List<Int> {
+    internal fun steps(context: Context, full: Boolean = fullFlow): List<Int> {
+        if (!full) return listOf(STEP_PERMISSIONS)
         val needPerms = !permissionsDone(context)
         return listOfNotNull(
             STEP_INTRO.takeIf { needPerms },
@@ -134,8 +141,9 @@ private fun granted(context: Context, permission: String) =
 fun SetupScreen(onDone: () -> Unit) {
     val context = LocalContext.current
     // The steps of [Setup.steps], fixed for this run. Every step after the look is drawn in the look chosen there.
-    val order = remember { Setup.steps(context) }
-    var index by remember { mutableIntStateOf(0) }
+    var full by remember { mutableStateOf(Setup.fullFlow) }
+    val order = remember(full) { Setup.steps(context, full) }
+    var index by remember(full) { mutableIntStateOf(0) }
     val steps = order.size
     fun next() { if (index + 1 < order.size) index++ else onDone() }
     val reduce = com.music.spotui.ui.look.rememberReduceMotion()
@@ -183,7 +191,14 @@ fun SetupScreen(onDone: () -> Unit) {
                         },
                         onLater = { Setup.setExtensionsSeen(context); next() },
                     )
-                    else -> PermissionsStep(onNext = { Setup.done(context); next() })
+                    else -> PermissionsStep(
+                        onNext = { Setup.done(context); next() },
+                        showOnboardingPill = !full,
+                        onFullOnboarding = {
+                            Setup.fullFlow = true
+                            full = true
+                        },
+                    )
                 }
             }
         }
@@ -326,7 +341,11 @@ private fun Modifier.riseIn(index: Int): Modifier {
 }
 
 @Composable
-private fun PermissionsStep(onNext: () -> Unit) {
+private fun PermissionsStep(
+    onNext: () -> Unit,
+    showOnboardingPill: Boolean = false,
+    onFullOnboarding: () -> Unit = {},
+) {
     val context = LocalContext.current
     // Re-read when coming back from a system dialog or the settings.
     var tick by remember { mutableIntStateOf(0) }
@@ -359,7 +378,29 @@ private fun PermissionsStep(onNext: () -> Unit) {
         ) { BatteryExemption.request(context) }
         Spacer(Modifier.height(12.dp))
         Box(Modifier.riseIn(row)) {
-            SetupButton(stringResource(R.string.setup_continue), onNext)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                SetupButton(stringResource(R.string.setup_continue), onNext)
+                if (showOnboardingPill) {
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(tone(0xFF1E1E24))
+                            .border(1.dp, tone(0xFF2C2C35), RoundedCornerShape(28.dp))
+                            .clickable(onClick = onFullOnboarding),
+                    ) {
+                        Text(
+                            "Full onboarding",
+                            color = if (isImmersive()) Color.White else AppText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
         }
     }
 }
