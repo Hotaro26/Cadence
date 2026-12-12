@@ -23,7 +23,8 @@
   <a href="#screenshots">Screenshots</a> &bull;
   <a href="#technical-specifications">Tech Stack</a> &bull;
   <a href="#building-from-source">Building</a> &bull;
-  <a href="update.md">Maintenance</a>
+  <a href="update.md">Maintenance</a> &bull;
+  <a href="#support">Support</a>
 </p>
 
 ---
@@ -124,6 +125,18 @@ cd base
 ```
 
 Generated APKs are placed in `base/app/build/outputs/apk/debug/`.
+
+---
+
+## Support
+
+If you enjoy using **Cadence**, please consider giving the repository a **Star** on GitHub! It really helps the project grow and motivates continued updates, optimizations, and new features.
+
+<p align="left">
+  <a href="https://github.com/Hotaro26/Cadence">
+    <img src="https://img.shields.io/github/stars/Hotaro26/Cadence?style=for-the-badge&logo=github&color=1DB954&label=Star%20Cadence" alt="Star Cadence on GitHub" />
+  </a>
+</p>
 
 ---
 
