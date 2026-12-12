@@ -178,7 +178,7 @@ object SongPlayer {
      */
     private fun reconcile() {
         // A command still on its way: its own end puts the screen right (see [transport]).
-        fun leftAlone() = !acceptsSessionUpdates() || LocalPlayer.active.value || transportsInFlight.get() > 0
+        fun leftAlone() = !acceptsSessionUpdates() || LocalPlayer.active.value || transportsInFlight.get() > 0 || pendingTrackId != null
         if (leftAlone()) return
         scope.launch {
             // Read again first: the page's last push can be lost on the way (its events buffer
@@ -3262,16 +3262,23 @@ object SongPlayer {
         val now = SystemClock.elapsedRealtime()
         positionMs = ms
         positionAt = now
-        seekUri = _nowPlaying.value.uri
+        seekUri = pendingTrackId?.let { "$SPOTIFY_TRACK_PREFIX$it" } ?: pendingItemUri ?: _nowPlaying.value.uri
         seekTarget = ms
         seekAt = now
         seekUntil = now + SEEK_HOLD_MS
         reconcileAfter(seekEnded, SEEK_HOLD_MS)
-        // Coalesce rapid seeks cleanly so in-flight seeks aren't cancelled mid-command.
+        // Coalesce rapid seeks cleanly and wait for any pending skip/transport to land first
+        // so seeking right after clicking Next never lands on or rolls back to the old track.
         val seq = ++seekSeq
         seekJob?.cancel()
         seekJob = scope.launch {
             kotlinx.coroutines.delay(65)
+            if (seq != seekSeq) return@launch
+            kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                while ((pendingTrackId != null || pendingItemUri != null || transportsInFlight.get() > 0) && seq == seekSeq) {
+                    kotlinx.coroutines.delay(40)
+                }
+            }
             if (seq != seekSeq) return@launch
             try {
                 repeat(2) { attempt ->
