@@ -51,12 +51,12 @@ android {
     // "-beta" as in UpdateChecker.isBeta, one predicate for the app id, the label and the log stripping.
     val beta = findProperty("appVersionName") == null || version.contains("-beta")
     defaultConfig {
-        applicationId = if (automixLab) "app.revera.automixlab" else "app.revera.dev"
+        applicationId = if (automixLab) "com.hotaro.cadence.automixlab" else "com.hotaro.cadence"
         manifestPlaceholders["appLabel"] = if (automixLab) "Cadence Mix Lab" else "Cadence"
         // The adb command line (com.music.spotui.cli): betas and debug builds only.
         manifestPlaceholders["cliEnabled"] = beta.toString()
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 37
         // CI release builds pass the tag's version (-PappVersionName / -PappVersionCode).
         versionCode = rootProject.extra["reveraVersionCode"] as Int
         versionName = version

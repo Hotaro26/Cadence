@@ -183,30 +183,40 @@ fun SettingsScreen(navController: NavController) {
             val session by com.music.spotui.extensions.Extensions.sessionSource.collectAsStateWithLifecycle()
             if (tab == 0) {
             Section(R.string.settings_section_playback)
-            OptionRow(
-                label = stringResource(R.string.volume_pause_zero_title),
-                detail = stringResource(R.string.volume_pause_zero_detail),
-                checked = com.music.spotui.di.VolumePlayback.pauseAtZero,
-                onChecked = { com.music.spotui.di.VolumePlayback.setPause(it) },
-            )
-            OptionRow(
-                label = stringResource(R.string.volume_resume_positive_title),
-                detail = stringResource(R.string.volume_resume_positive_detail),
-                checked = com.music.spotui.di.VolumePlayback.resumeAboveZero,
-                onChecked = { com.music.spotui.di.VolumePlayback.setResume(it) },
-            )
-            OptionRow(
-                label = stringResource(R.string.lossless_wifi_only_title),
-                detail = stringResource(R.string.lossless_wifi_only_detail),
-                checked = com.music.spotui.data.preferences.LosslessWifiPref.on,
-                onChecked = { com.music.spotui.data.preferences.LosslessWifiPref.set(ctx, it) },
-            )
-            OptionRow(
-                label = stringResource(R.string.wait_extensions_title),
-                detail = stringResource(R.string.wait_extensions_detail),
-                checked = com.music.spotui.data.preferences.ExtensionStartupPref.waitForExtensions,
-                onChecked = { com.music.spotui.data.preferences.ExtensionStartupPref.set(ctx, it) },
-            )
+            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
+                OptionRow(
+                    label = stringResource(R.string.volume_pause_zero_title),
+                    detail = stringResource(R.string.volume_pause_zero_detail),
+                    checked = com.music.spotui.di.VolumePlayback.pauseAtZero,
+                    onChecked = { com.music.spotui.di.VolumePlayback.setPause(it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(0, 4),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = stringResource(R.string.volume_resume_positive_title),
+                    detail = stringResource(R.string.volume_resume_positive_detail),
+                    checked = com.music.spotui.di.VolumePlayback.resumeAboveZero,
+                    onChecked = { com.music.spotui.di.VolumePlayback.setResume(it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(1, 4),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = stringResource(R.string.lossless_wifi_only_title),
+                    detail = stringResource(R.string.lossless_wifi_only_detail),
+                    checked = com.music.spotui.data.preferences.LosslessWifiPref.on,
+                    onChecked = { com.music.spotui.data.preferences.LosslessWifiPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(2, 4),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = stringResource(R.string.wait_extensions_title),
+                    detail = stringResource(R.string.wait_extensions_detail),
+                    checked = com.music.spotui.data.preferences.ExtensionStartupPref.waitForExtensions,
+                    onChecked = { com.music.spotui.data.preferences.ExtensionStartupPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(3, 4),
+                    modifier = Modifier,
+                )
+            }
             // An extension above Spotify: its settings, and Spotify's quality (kept, still used for what Spotify plays) leaves.
             val ext = remember(registry, session) { com.music.spotui.extensions.Extensions.sectionPlacement(app.myspoti.extensions.SettingSection.PLAYBACK) }
             ext?.let { ExtensionSectionSettings(it) }
@@ -522,74 +532,109 @@ fun SettingsScreen(navController: NavController) {
                 checked = com.music.spotui.data.preferences.ArtworkLoopPref.on,
                 onChecked = { com.music.spotui.data.preferences.ArtworkLoopPref.set(ctx, it) },
             )
-            OptionRow(
-                label = stringResource(R.string.settings_solid_nav_title),
-                detail = stringResource(R.string.settings_solid_nav_detail),
-                checked = com.music.spotui.data.preferences.SolidNavBar.on,
-                onChecked = { com.music.spotui.data.preferences.SolidNavBar.set(ctx, it) },
+            com.music.spotui.ui.components.BrikSectionHeader(
+                title = "HOME & INTERFACE",
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp),
             )
-            OptionRow(
-                label = stringResource(R.string.settings_song_pip_title),
-                detail = stringResource(R.string.settings_song_pip_detail),
-                checked = com.music.spotui.data.preferences.SongPipPref.on,
-                onChecked = { com.music.spotui.data.preferences.SongPipPref.set(ctx, it) },
+            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
+                OptionRow(
+                    label = stringResource(R.string.settings_solid_nav_title),
+                    detail = stringResource(R.string.settings_solid_nav_detail),
+                    checked = com.music.spotui.data.preferences.SolidNavBar.on,
+                    onChecked = { com.music.spotui.data.preferences.SolidNavBar.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(0, 8),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = stringResource(R.string.settings_song_pip_title),
+                    detail = stringResource(R.string.settings_song_pip_detail),
+                    checked = com.music.spotui.data.preferences.SongPipPref.on,
+                    onChecked = { com.music.spotui.data.preferences.SongPipPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(1, 8),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = stringResource(R.string.settings_hide_dj_title),
+                    detail = stringResource(R.string.settings_hide_dj_detail),
+                    checked = com.music.spotui.data.preferences.HideDjPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HideDjPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(2, 8),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = stringResource(R.string.settings_hide_podcasts_title),
+                    detail = stringResource(R.string.settings_hide_podcasts_detail),
+                    checked = com.music.spotui.data.preferences.HidePodcastsPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HidePodcastsPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(3, 8),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = stringResource(R.string.settings_hide_audiobooks_title),
+                    detail = stringResource(R.string.settings_hide_audiobooks_detail),
+                    checked = com.music.spotui.data.preferences.HideAudiobooksPref.on,
+                    onChecked = { com.music.spotui.data.preferences.HideAudiobooksPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(4, 8),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = "Friends Activity",
+                    detail = "Show the Friends Activity button in the home header",
+                    checked = com.music.spotui.data.preferences.ShowFriendsPref.on,
+                    onChecked = { com.music.spotui.data.preferences.ShowFriendsPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(5, 8),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = "What's New",
+                    detail = "Show the What's New bell in the home header",
+                    checked = com.music.spotui.data.preferences.ShowWhatsNewPref.on,
+                    onChecked = { com.music.spotui.data.preferences.ShowWhatsNewPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(6, 8),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = "Solid top bar",
+                    detail = "Use a solid background behind the home avatar and filter pills",
+                    checked = com.music.spotui.data.preferences.SolidTopBarPref.on,
+                    onChecked = { com.music.spotui.data.preferences.SolidTopBarPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(7, 8),
+                    modifier = Modifier,
+                )
+            }
+            com.music.spotui.ui.components.BrikSectionHeader(
+                title = "THEME & BRANDING",
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 6.dp),
             )
-            OptionRow(
-                label = stringResource(R.string.settings_hide_dj_title),
-                detail = stringResource(R.string.settings_hide_dj_detail),
-                checked = com.music.spotui.data.preferences.HideDjPref.on,
-                onChecked = { com.music.spotui.data.preferences.HideDjPref.set(ctx, it) },
-            )
-            OptionRow(
-                label = stringResource(R.string.settings_hide_podcasts_title),
-                detail = stringResource(R.string.settings_hide_podcasts_detail),
-                checked = com.music.spotui.data.preferences.HidePodcastsPref.on,
-                onChecked = { com.music.spotui.data.preferences.HidePodcastsPref.set(ctx, it) },
-            )
-            OptionRow(
-                label = stringResource(R.string.settings_hide_audiobooks_title),
-                detail = stringResource(R.string.settings_hide_audiobooks_detail),
-                checked = com.music.spotui.data.preferences.HideAudiobooksPref.on,
-                onChecked = { com.music.spotui.data.preferences.HideAudiobooksPref.set(ctx, it) },
-            )
-            OptionRow(
-                label = "Friends Activity",
-                detail = "Show the Friends Activity button in the home header",
-                checked = com.music.spotui.data.preferences.ShowFriendsPref.on,
-                onChecked = { com.music.spotui.data.preferences.ShowFriendsPref.set(ctx, it) },
-            )
-            OptionRow(
-                label = "What's New",
-                detail = "Show the What's New bell in the home header",
-                checked = com.music.spotui.data.preferences.ShowWhatsNewPref.on,
-                onChecked = { com.music.spotui.data.preferences.ShowWhatsNewPref.set(ctx, it) },
-            )
-            OptionRow(
-                label = "Solid top bar",
-                detail = "Use a solid background behind the home avatar and filter pills",
-                checked = com.music.spotui.data.preferences.SolidTopBarPref.on,
-                onChecked = { com.music.spotui.data.preferences.SolidTopBarPref.set(ctx, it) },
-            )
-            // Material You: the wallpaper's accent (Android 12+), replacing Spotify green.
-            if (com.music.spotui.data.preferences.DynamicColorPref.available) OptionRow(
-                label = stringResource(R.string.settings_dynamic_color_title),
-                detail = stringResource(R.string.settings_dynamic_color_detail),
-                checked = com.music.spotui.data.preferences.DynamicColorPref.on,
-                onChecked = { com.music.spotui.data.preferences.DynamicColorPref.set(ctx, it) },
-            )
-            OptionRow(
-                label = "Spotify branding",
-                detail = "Use Spotify launcher icon, app name, and welcome logo",
-                checked = com.music.spotui.data.preferences.SpotifyBrandingPref.on,
-                onChecked = { com.music.spotui.data.preferences.SpotifyBrandingPref.set(ctx, it) },
-            )
+            val themeCount = if (com.music.spotui.data.preferences.DynamicColorPref.available) 3 else 2
+            var themeIdx = 0
+            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
+                if (com.music.spotui.data.preferences.DynamicColorPref.available) OptionRow(
+                    label = stringResource(R.string.settings_dynamic_color_title),
+                    detail = stringResource(R.string.settings_dynamic_color_detail),
+                    checked = com.music.spotui.data.preferences.DynamicColorPref.on,
+                    onChecked = { com.music.spotui.data.preferences.DynamicColorPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(themeIdx++, themeCount),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = "Spotify branding",
+                    detail = "Use Spotify launcher icon, app name, and welcome logo",
+                    checked = com.music.spotui.data.preferences.SpotifyBrandingPref.on,
+                    onChecked = { com.music.spotui.data.preferences.SpotifyBrandingPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(themeIdx++, themeCount),
+                    modifier = Modifier,
+                )
+                OptionRow(
+                    label = stringResource(R.string.settings_system_font_title),
+                    detail = stringResource(R.string.settings_system_font_detail),
+                    checked = com.music.spotui.data.preferences.AppFontPref.system,
+                    onChecked = { com.music.spotui.data.preferences.AppFontPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(themeIdx, themeCount),
+                    modifier = Modifier,
+                )
+            }
             if (!com.music.spotui.data.preferences.DynamicColorPref.active) AccentRow(com.music.spotui.data.preferences.Look.CLASSIC)
-            OptionRow(
-                label = stringResource(R.string.settings_system_font_title),
-                detail = stringResource(R.string.settings_system_font_detail),
-                checked = com.music.spotui.data.preferences.AppFontPref.system,
-                onChecked = { com.music.spotui.data.preferences.AppFontPref.set(ctx, it) },
-            )
             com.music.spotui.ui.components.HeaderFontControls(AppText, AppMuted)
             LookRow()
             WallpaperLink(onOpen = { sub = SUB_WALLPAPER })
@@ -626,36 +671,34 @@ fun SettingsScreen(navController: NavController) {
             Section(R.string.settings_section_app)
             AboutRow()
             DeveloperInfoCard(ctx)
-            // A18: the launch check can be turned off; the manual check below keeps working.
-            OptionRow(
-                label = stringResource(R.string.settings_auto_update_title),
-                detail = stringResource(R.string.settings_auto_update_detail),
-                checked = com.music.spotui.data.preferences.AutoUpdateCheckPref.on,
-                onChecked = { com.music.spotui.data.preferences.AutoUpdateCheckPref.set(ctx, it) },
-            )
-            // The hidden Web Player stuck or crashed: rebuild it without leaving the app.
-            Column(
-                Modifier.fillMaxWidth().clickable {
-                    app.myspoti.host.android.MyspotiRuntime.host.reload()
-                    // Reported: nothing said the restart happened.
-                    android.widget.Toast.makeText(ctx, ctx.getString(R.string.restart_player_done), android.widget.Toast.LENGTH_SHORT).show()
-                }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                Text(stringResource(R.string.restart_player_title), color = AppText, fontSize = 16.sp)
-                Text(stringResource(R.string.restart_player_detail), color = AppMuted, fontSize = 12.sp)
-            }
-            // The report a tester hands us. The engine's log is otherwise reachable only through
-            // adb logcat, which the person reporting the bug cannot run.
-            Column(
-                Modifier.fillMaxWidth().clickable {
-                    val file = runCatching { app.myspoti.host.android.DiagnosticReport.export(ctx) }.getOrNull()
-                    if (file != null) shareDiagnosticReport(ctx, file)
-                    else android.widget.Toast.makeText(ctx, ctx.getString(R.string.diagnostic_export_failed), android.widget.Toast.LENGTH_SHORT).show()
-                }.padding(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                Text(stringResource(R.string.diagnostic_export_title), color = AppText, fontSize = 16.sp)
-                Text(stringResource(R.string.diagnostic_export_detail), color = AppMuted, fontSize = 12.sp)
+            Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
+                OptionRow(
+                    label = stringResource(R.string.settings_auto_update_title),
+                    detail = stringResource(R.string.settings_auto_update_detail),
+                    checked = com.music.spotui.data.preferences.AutoUpdateCheckPref.on,
+                    onChecked = { com.music.spotui.data.preferences.AutoUpdateCheckPref.set(ctx, it) },
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(0, 3),
+                    modifier = Modifier,
+                )
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.restart_player_title),
+                    subtitle = stringResource(R.string.restart_player_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(1, 3),
+                    onClick = {
+                        app.myspoti.host.android.MyspotiRuntime.host.reload()
+                        android.widget.Toast.makeText(ctx, ctx.getString(R.string.restart_player_done), android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                )
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.diagnostic_export_title),
+                    subtitle = stringResource(R.string.diagnostic_export_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(2, 3),
+                    onClick = {
+                        val file = runCatching { app.myspoti.host.android.DiagnosticReport.export(ctx) }.getOrNull()
+                        if (file != null) shareDiagnosticReport(ctx, file)
+                        else android.widget.Toast.makeText(ctx, ctx.getString(R.string.diagnostic_export_failed), android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                )
             }
             }
             if (tab == 6) {
@@ -1361,8 +1404,15 @@ private fun RemoveDownloadsRow() {
 
 
 @Composable
-internal fun OptionRow(label: String, detail: String, checked: Boolean,
-    enabled: Boolean = true, onChecked: (Boolean) -> Unit) {
+internal fun OptionRow(
+    label: String,
+    detail: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    shape: RoundedCornerShape = RoundedCornerShape(20.dp),
+    modifier: Modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+    onChecked: (Boolean) -> Unit,
+) {
     val accent = com.music.spotui.ui.theme.AppAccent
     val baseFill = tone(0xFF1E1E24)
     val fillColor = if (checked) androidx.compose.ui.graphics.lerp(baseFill, accent, 0.10f) else baseFill
@@ -1370,8 +1420,8 @@ internal fun OptionRow(label: String, detail: String, checked: Boolean,
         title = label,
         subtitle = detail,
         containerColor = fillColor,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+        shape = shape,
+        modifier = modifier,
         onClick = if (enabled) ({ onChecked(!checked) }) else null,
         trailingContent = {
             androidx.compose.material3.Switch(
