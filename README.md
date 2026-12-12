@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="icon/cadence_icon.png" width="220" height="220" alt="Cadence Logo" style="border-radius: 44px;" />
+</p>
+
 <h1 align="center">Cadence</h1>
 
 <p align="center">
