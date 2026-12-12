@@ -109,6 +109,9 @@ interface DrmPlayer {
     /** Prepares [media] ahead of time (licence and first segment) for a fast switch; it must stay silent. */
     fun preload(media: PlayableMedia, licence: LicenceChannel)
 
+    /** Pre-warms Widevine DRM and service certificate before the first track is loaded. */
+    fun warm(licence: LicenceChannel) {}
+
     fun pause()
     fun resume()
     fun seekTo(positionMs: Long)

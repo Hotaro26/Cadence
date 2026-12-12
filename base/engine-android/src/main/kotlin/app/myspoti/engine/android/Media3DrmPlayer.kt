@@ -124,6 +124,7 @@ class Media3DrmPlayer(
     private lateinit var sources: ProgressiveMediaSource.Factory
     private var drmHeld = false
     private val preloads = HashMap<String, DrmSession>()
+    private var previousFileId: String? = null
     @Volatile private var current: CdnItem? = null
     private var currentUri = ""
     private var loadedSent = false
@@ -191,7 +192,8 @@ class Media3DrmPlayer(
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             // The Web Player kept 10-20 s ahead (two segments at start, then one every 10 s).
-            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 25_000, 300, 800).build())
+            // ReadyPrefix is already in memory, so 150 ms startup buffer is enough.
+            .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 25_000, 150, 500).build())
             .build()
         exo.addListener(Events())
     }
@@ -238,6 +240,14 @@ class Media3DrmPlayer(
 
     override fun setListener(listener: (PlayerEvent) -> Unit) { this.listener = listener }
 
+    override fun warm(licence: LicenceChannel) {
+        this.licence = licence
+        enqueue {
+            ensureCertificate(licence)
+            withContext(appDispatcher) { holdDrm() }
+        }
+    }
+
     override fun load(media: PlayableMedia, positionMs: Long, playWhenReady: Boolean, licence: LicenceChannel) {
         loadsPending.incrementAndGet()
         enqueue { try { loadNow(media, positionMs, playWhenReady, licence) } finally { loadsPending.decrementAndGet() } }
@@ -252,21 +262,44 @@ class Media3DrmPlayer(
         withContext(appDispatcher) { holdDrm() }
         withContext(appDispatcher) {
             val preloaded = preloads.containsKey(media.fileId)
-            // Items neither current nor preloaded are dropped with their buffers.
-            items.keys.retainAll(setOf(item.uri.toString()) + preloads.keys.mapNotNull { id -> items.values.firstOrNull { it.media.fileId == id }?.uri?.toString() })
+            val prevId = current?.media?.fileId?.takeIf { it != media.fileId }
+            if (prevId != null) previousFileId = prevId
+            // Keep current, preloaded next, and the immediately previous item warm for instant Previous skip.
+            val keepIds = setOfNotNull(media.fileId, previousFileId) + preloads.keys
+            items.keys.retainAll(keepIds.mapNotNull { id ->
+                if (id == media.fileId) item.uri.toString()
+                else items.values.firstOrNull { it.media.fileId == id }?.uri?.toString()
+            }.toSet())
             current = item
             currentUri = item.uri.toString()
             loadedSent = false; endedSent = false; status = null; seekPending = false
             initialBufferingMs = 0; stallStartMs = 0; stalls = 0; stalledMs = 0; maxStalledMs = 0; seekStartMs = 0; seekRebufferingMs = 0
             loadAtMs = System.currentTimeMillis()
             item.loadedAtMs = loadAtMs
-            exo.setMediaSource(sources.createMediaSource(MediaItem.Builder().setUri(item.uri).setMediaId(media.fileId).build()), positionMs)
+            val alreadyCurrent = positionMs == 0L && exo.playbackState != Player.STATE_IDLE &&
+                exo.currentMediaItem?.mediaId == media.fileId
+            val queuedNext = !alreadyCurrent && positionMs == 0L && exo.mediaItemCount > 1 &&
+                exo.getMediaItemAt(1).mediaId == media.fileId
+            when {
+                alreadyCurrent -> {
+                    if (exo.currentMediaItemIndex > 0) exo.removeMediaItem(0)
+                    while (exo.mediaItemCount > 1) exo.removeMediaItem(exo.mediaItemCount - 1)
+                }
+                queuedNext -> {
+                    exo.seekToNextMediaItem()
+                    exo.removeMediaItem(0)
+                    while (exo.mediaItemCount > 1) exo.removeMediaItem(exo.mediaItemCount - 1)
+                }
+                else -> {
+                    exo.setMediaSource(sources.createMediaSource(MediaItem.Builder().setUri(item.uri).setMediaId(media.fileId).build()), positionMs)
+                    exo.prepare()
+                }
+            }
             exo.setPlaybackSpeed(playbackSpeed)
             exo.volume = if (muted) 0f else volume
             wantsPlay = playWhenReady
             exo.playWhenReady = playWhenReady
-            exo.prepare()
-            log("load ${media.trackUri} @$positionMs play=$playWhenReady${if (preloaded) " (preloaded: session and first segment ready)" else ""}")
+            log("load ${media.trackUri} @$positionMs play=$playWhenReady${if (queuedNext || alreadyCurrent) " (gapless)" else if (preloaded) " (preloaded: session and first segment ready)" else ""}")
             // The player acquires its own reference to the same session; the preload's is released
             // into the manager's keep-alive (5 min), which the held prepare() keeps across switches.
             preloads.remove(media.fileId)?.let { s -> releaseOnPlayback(s) }
@@ -290,6 +323,12 @@ class Media3DrmPlayer(
                 if (preloads.containsKey(media.fileId)) return@withContext
                 val session = withContext(Handler(exo.playbackLooper).asCoroutineDispatcher()) { drm.acquireSession(null, format) }
                 if (session != null) preloads[media.fileId] = session
+                if (current != null && exo.playbackState != Player.STATE_IDLE &&
+                    exo.currentMediaItem?.mediaId != media.fileId
+                ) {
+                    while (exo.mediaItemCount > 1) exo.removeMediaItem(exo.mediaItemCount - 1)
+                    exo.addMediaSource(sources.createMediaSource(MediaItem.Builder().setUri(item.uri).setMediaId(media.fileId).build()))
+                }
                 log("preload ${media.trackUri}: first segment in memory, licence requested")
             }
         }
@@ -319,6 +358,7 @@ class Media3DrmPlayer(
         exo.stop()
         exo.clearMediaItems()
         current = null
+        previousFileId = null
         currentUri = ""
         status = null
         preloads.values.forEach(::releaseOnPlayback)
@@ -449,6 +489,19 @@ class Media3DrmPlayer(
     }
 
     private inner class Events : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && current != null &&
+                mediaItem?.mediaId != current?.media?.fileId && !endedSent
+            ) {
+                endedSent = true
+                handler.removeCallbacks(ticker)
+                status = null
+                val end = current?.media?.durationMs ?: position()
+                log("ended (gapless) at $end ms")
+                emit(PlayerEvent.Ended(end))
+            }
+        }
+
         override fun onPlaybackStateChanged(state: Int) {
             if (current == null) return
             val now = System.currentTimeMillis()

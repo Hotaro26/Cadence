@@ -250,7 +250,10 @@ class NativeEngine(
         spclient = "https://" + (ap.spclient.firstOrNull()?.substringBefore(':') ?: throw EngineException.Protocol("apresolve: no spclient"))
         resolver.spclient = spclient
         licences.spclient = spclient
-        jobs += scope.launch { runCatching { licences.channel().serviceCertificate() } }
+        jobs += scope.launch {
+            runCatching { licences.channel().serviceCertificate() }
+            player.warm(licences.channel())
+        }
         deviceId = env.randomHex(40)
         sessionId = env.nowMs().toString()
 

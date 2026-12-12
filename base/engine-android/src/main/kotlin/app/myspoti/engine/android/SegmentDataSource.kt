@@ -13,7 +13,11 @@ import androidx.media3.datasource.DataSpec
 import app.myspoti.engine.Http
 import app.myspoti.engine.HttpRequest
 import app.myspoti.engine.PlayableMedia
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
@@ -47,6 +51,8 @@ internal class CdnItem(val media: PlayableMedia, private val http: Http, private
         .takeIf { it in 1L..MAX_PREFETCH_BYTES } ?: 0L
     @Volatile private var readyPrefix: ByteArray? = null
     @Volatile var prefetchJob: Deferred<Unit>? = null
+    @Volatile private var aheadRange: LongRange? = null
+    @Volatile private var aheadJob: Deferred<ByteArray>? = null
     @Volatile private var urlIndex = 0
 
     /** Set by the player when the item is loaded: first-bytes latency counts from there. */
@@ -61,6 +67,30 @@ internal class CdnItem(val media: PlayableMedia, private val http: Http, private
         if (length == C.LENGTH_UNSET.toLong()) return position..Long.MAX_VALUE
         val i = bounds.indexOfLast { it <= position }.coerceIn(0, bounds.size - 2)
         return bounds[i] until bounds[i + 1]
+    }
+
+    /** The sequential chunk immediately following the one holding [position], if any. */
+    private fun nextChunkAt(position: Long): LongRange? {
+        if (length == C.LENGTH_UNSET.toLong() || bounds.size < 3) return null
+        val i = bounds.indexOfLast { it <= position }.coerceIn(0, bounds.size - 2)
+        if (i + 2 >= bounds.size) return null
+        return bounds[i + 1] until bounds[i + 2]
+    }
+
+    fun triggerReadAhead(position: Long) {
+        val next = nextChunkAt(position) ?: return
+        if (prefixEnd > 0L && next.last < prefixEnd) return
+        if (aheadRange == next) return
+        aheadRange = next
+        aheadJob = readAheadScope.async { fetch(next, prefetch = true) }
+    }
+
+    fun takeReadAhead(range: LongRange): ByteArray? {
+        if (aheadRange != range) return null
+        val job = aheadJob ?: return null
+        aheadRange = null
+        aheadJob = null
+        return runCatching { runBlocking { job.await() } }.getOrNull()
     }
 
     /** The init chunk and first fragment, for a switch that needs no CDN round trip. */
@@ -150,6 +180,7 @@ internal class CdnItem(val media: PlayableMedia, private val http: Http, private
     fun bandwidthBps(): Long = fetchMs.get().takeIf { it > 0 }?.let { totalBytes.get() * 8_000 / it } ?: 0
 
     companion object {
+        private val readAheadScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private const val MAX_PREFETCH_BYTES = 1024L * 1024L
         private const val SLOW_HOST_MS = 5_000L
         private const val PENALTY_MS = 300_000L
@@ -206,11 +237,18 @@ internal class SegmentDataSource(private val items: (Uri) -> CdnItem?) : BaseDat
                     withTimeoutOrNull(PREFETCH_HANDOFF_MS) { job.join() }
                 } }
             }
-            it.prefixAt(position)?.let { bytes -> buffer = bytes; bufferAt = position.toInt(); return }
+            it.prefixAt(position)?.let { bytes ->
+                buffer = bytes
+                bufferAt = position.toInt()
+                if (bytes.isNotEmpty()) it.triggerReadAhead((bytes.size - 1).toLong())
+                return
+            }
             val chunk = it.chunkAt(position)
             val last = if (remaining == Long.MAX_VALUE) chunk.last else minOf(chunk.last, position + remaining - 1)
-            buffer = runBlocking { it.fetch(position..last) }
+            val range = position..last
+            buffer = it.takeReadAhead(range) ?: runBlocking { it.fetch(range) }
             bufferAt = 0
+            it.triggerReadAhead(position)
         } catch (e: InterruptedException) {
             throw InterruptedIOException("cdn fetch interrupted")
         }

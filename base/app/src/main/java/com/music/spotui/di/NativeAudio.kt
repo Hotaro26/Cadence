@@ -291,7 +291,8 @@ object NativeAudio : app.myspoti.spotify.AccountAudio, app.myspoti.spotify.sync.
         return NativeEngine.ForwardQueue(entry(current), (queue.queued + queue.nextUp).map(::entry))
     }
 
-    private suspend fun collectSteps(): Int {
+    private suspend fun collectSteps(coalesce: Boolean): Int {
+        if (!coalesce) return queuedSteps.getAndSet(0)
         val deadline = android.os.SystemClock.elapsedRealtime() + NEXT_BATCH_MAX_MS
         while (queuedSteps.get() != 0) {
             val now = android.os.SystemClock.elapsedRealtime()
@@ -331,8 +332,10 @@ object NativeAudio : app.myspoti.spotify.AccountAudio, app.myspoti.spotify.sync.
                 // taps in the same burst would each ask for another transfer and wait for it,
                 // keeping the screen on the last song while nothing moved (reported 1.0.9/1.0.10).
                 var coldStep = false
+                var first = true
                 while (on && !coldStep) {
-                    val delta = collectSteps()
+                    val delta = collectSteps(coalesce = !first)
+                    first = false
                     if (delta == 0) break
                     if (delta > 0) {
                         val from = engine?.now?.value?.uri
