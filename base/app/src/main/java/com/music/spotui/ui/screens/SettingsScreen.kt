@@ -564,6 +564,12 @@ fun SettingsScreen(navController: NavController) {
                 checked = com.music.spotui.data.preferences.ShowWhatsNewPref.on,
                 onChecked = { com.music.spotui.data.preferences.ShowWhatsNewPref.set(ctx, it) },
             )
+            OptionRow(
+                label = "Solid top bar",
+                detail = "Use a solid background behind the home avatar and filter pills",
+                checked = com.music.spotui.data.preferences.SolidTopBarPref.on,
+                onChecked = { com.music.spotui.data.preferences.SolidTopBarPref.set(ctx, it) },
+            )
             // Material You: the wallpaper's accent (Android 12+), replacing Spotify green.
             if (com.music.spotui.data.preferences.DynamicColorPref.available) OptionRow(
                 label = stringResource(R.string.settings_dynamic_color_title),
@@ -730,25 +736,10 @@ private fun SourcesBlock(action: app.myspoti.extensions.Action, navController: N
 
 @Composable
 internal fun Section(title: Int) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 8.dp),
-    ) {
-        Box(
-            Modifier
-                .size(width = 4.dp, height = 14.dp)
-                .clip(RoundedCornerShape(50))
-                .background(com.music.spotui.ui.theme.AppAccent)
-        )
-        Spacer(Modifier.size(8.dp))
-        Text(
-            stringResource(title).uppercase(),
-            color = com.music.spotui.ui.theme.AppAccent,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.1.sp,
-        )
-    }
+    com.music.spotui.ui.components.BrikSectionHeader(
+        title = stringResource(title).uppercase(),
+        modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 6.dp),
+    )
 }
 
 @Composable
@@ -1373,45 +1364,30 @@ private fun RemoveDownloadsRow() {
 internal fun OptionRow(label: String, detail: String, checked: Boolean,
     enabled: Boolean = true, onChecked: (Boolean) -> Unit) {
     val accent = com.music.spotui.ui.theme.AppAccent
-    val reduce = com.music.spotui.ui.look.rememberReduceMotion()
-    val corner by androidx.compose.animation.core.animateDpAsState(
-        targetValue = if (checked) 24.dp else 18.dp,
-        animationSpec = if (reduce) androidx.compose.animation.core.snap()
-            else androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 420f),
-        label = "optionCorner",
-    )
-    val cardShape = RoundedCornerShape(corner)
     val baseFill = tone(0xFF1E1E24)
-    val fillColor = if (checked) androidx.compose.ui.graphics.lerp(baseFill, accent, 0.12f) else baseFill
-    val baseBorder = tone(0xFF2C2C35)
-    val borderColor = if (checked) androidx.compose.ui.graphics.lerp(baseBorder, accent, 0.36f) else baseBorder
-    Row(verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 4.dp)
-            .clip(cardShape)
-            .background(fillColor)
-            .border(1.dp, borderColor, cardShape)
-            .heightIn(min = 68.dp)
-            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChecked)
-            .padding(horizontal = 18.dp, vertical = 13.dp)) {
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(label, color = AppText, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(detail, color = AppMuted, fontSize = 12.5.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 2.dp))
-        }
-        androidx.compose.material3.Switch(
-            checked = checked,
-            enabled = enabled,
-            onCheckedChange = null,
-            colors = androidx.compose.material3.SwitchDefaults.colors(
-                checkedThumbColor = Color.Black,
-                checkedTrackColor = accent,
-                uncheckedThumbColor = AppMuted,
-                uncheckedTrackColor = tone(0xFF2B2B32),
-                uncheckedBorderColor = tone(0xFF42424C),
-            ),
-        )
-    }
+    val fillColor = if (checked) androidx.compose.ui.graphics.lerp(baseFill, accent, 0.10f) else baseFill
+    com.music.spotui.ui.components.BrikSettingsItem(
+        title = label,
+        subtitle = detail,
+        containerColor = fillColor,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+        onClick = if (enabled) ({ onChecked(!checked) }) else null,
+        trailingContent = {
+            androidx.compose.material3.Switch(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = null,
+                colors = androidx.compose.material3.SwitchDefaults.colors(
+                    checkedThumbColor = Color.Black,
+                    checkedTrackColor = accent,
+                    uncheckedThumbColor = AppMuted,
+                    uncheckedTrackColor = tone(0xFF2B2B32),
+                    uncheckedBorderColor = tone(0xFF42424C),
+                ),
+            )
+        },
+    )
 }
 
 /**
@@ -1420,47 +1396,10 @@ internal fun OptionRow(label: String, detail: String, checked: Boolean,
  */
 @Composable
 private fun DeveloperInfoCard(ctx: android.content.Context) {
-    val cardShape = RoundedCornerShape(22.dp)
-    val accent = com.music.spotui.ui.theme.AppAccent
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-            .clip(cardShape)
-            .background(tone(0xFF1E1E24))
-            .border(1.dp, tone(0xFF2C2C35), cardShape)
-            .clickable {
-                ctx.startActivity(
-                    android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://github.com/Hotaro26/Cadence"),
-                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-    ) {
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text("Developer", color = AppText, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                "Hotaro26 · Cadence (GPL-3.0, based on Myspoti & Revera)",
-                color = AppMuted,
-                fontSize = 12.5.sp,
-                lineHeight = 17.sp,
-                modifier = Modifier.padding(top = 2.dp),
-            )
-        }
-        Text(
-            "GitHub",
-            color = Color.Black,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(accent)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-    }
+    com.music.spotui.ui.components.BrikDeveloperCard(
+        context = ctx,
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+    )
 }
 
 @Composable

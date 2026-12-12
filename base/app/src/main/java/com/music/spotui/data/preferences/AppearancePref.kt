@@ -102,6 +102,18 @@ object ShowWhatsNewPref {
     }
 }
 
+/** Use a solid background behind the home top bar (avatar and filter pills) instead of fading. */
+object SolidTopBarPref {
+    private const val KEY = "solid_top_bar"
+    private fun prefs(c: Context) = c.getSharedPreferences("myspoti_prefs", Context.MODE_PRIVATE)
+    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, false))
+        private set
+    fun set(c: Context, value: Boolean) {
+        on = value
+        prefs(c).edit().putBoolean(KEY, value).apply()
+    }
+}
+
 /**
  * "App font": Myspoti's own fonts (Manrope in the Classic look, Inter in the Immersive one, the
  * default) or the phone's system font. No font is bundled for it: the system one is the phone's.

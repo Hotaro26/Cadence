@@ -190,14 +190,18 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel, facet: St
         // Sticky filter row: content scrolls underneath it, like the official app.
         stickyHeader {
             // Fade (not a solid band): opaque under the status bar, transparent at the bottom.
+            val solidTopBar = com.music.spotui.data.preferences.SolidTopBarPref.on
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color(AppBackground.toArgb()),
-                            0.55f to Color(AppBackground.toArgb()).copy(alpha = 0.85f),
-                            1f to Color.Transparent,
+                    .then(
+                        if (solidTopBar) Modifier.background(AppBackground)
+                        else Modifier.background(
+                            Brush.verticalGradient(
+                                0f to Color(AppBackground.toArgb()),
+                                0.55f to Color(AppBackground.toArgb()).copy(alpha = 0.85f),
+                                1f to Color.Transparent,
+                            )
                         )
                     )
                     .statusBarsPadding()
@@ -541,59 +545,43 @@ private fun ProfileSheet(onOpen: (route: String) -> Unit = {}, onDismiss: () -> 
                 modifier = Modifier.padding(start = 82.dp, bottom = 4.dp))
             androidx.compose.material3.HorizontalDivider(color = tone(0xFF3E3E3E), modifier = Modifier.padding(vertical = 8.dp))
             // Sound quality, downloads, data, battery, display: one page.
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxWidth().clickable { onOpen(com.music.spotui.ui.navigation.Routes.Settings.route) }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+            val sheetCtx = androidx.compose.ui.platform.LocalContext.current
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Text(stringResource(R.string.settings_title), color = AppText, fontSize = 16.sp)
-                Text(stringResource(R.string.settings_detail), color = AppMuted, fontSize = 12.sp)
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.settings_title),
+                    subtitle = stringResource(R.string.settings_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(0, 4),
+                    onClick = { onOpen(com.music.spotui.ui.navigation.Routes.Settings.route) },
+                )
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.recap_title),
+                    subtitle = stringResource(R.string.recap_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(1, 4),
+                    onClick = { onOpen(com.music.spotui.ui.navigation.Routes.Recap.route) },
+                )
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.recents_title),
+                    subtitle = stringResource(R.string.recents_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(2, 4),
+                    onClick = { onOpen(com.music.spotui.ui.navigation.Routes.Recent.route) },
+                )
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.account_page_title),
+                    subtitle = stringResource(R.string.account_page_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(3, 4),
+                    onClick = {
+                        onDismiss()
+                        com.music.spotui.ui.screens.AccountBrowser.open(com.music.spotui.di.Graph.app, com.music.spotui.ui.screens.AccountBrowser.ACCOUNT_URL)
+                    },
+                )
             }
-            // In-app recap: every listen on this phone, Spotify, downloads and local files.
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxWidth().clickable { onOpen(com.music.spotui.ui.navigation.Routes.Recap.route) }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                Text(stringResource(R.string.recap_title), color = AppText, fontSize = 16.sp)
-                Text(stringResource(R.string.recap_detail), color = AppMuted, fontSize = 12.sp)
-            }
-            // The account's own listening history, as Spotify keeps it: it belongs beside the
-            // recap (the local counter) because both answer "what did I listen to".
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxWidth().clickable { onOpen(com.music.spotui.ui.navigation.Routes.Recent.route) }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                Text(stringResource(R.string.recents_title), color = AppText, fontSize = 16.sp)
-                Text(stringResource(R.string.recents_detail), color = AppMuted, fontSize = 12.sp)
-            }
-            // Third-party extensions (lyrics, audio, scripts): installed, enabled, repositories.
-            val extRegistry by com.music.spotui.extensions.Extensions.registry.collectAsState()
-            Row(
-                Modifier.fillMaxWidth().clickable { onOpen(com.music.spotui.ui.navigation.Routes.Extensions.route) }
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.extensions_title), color = AppText, fontSize = 16.sp)
-                    val installed = extRegistry.extensions
-                    Text(
-                        if (installed.isEmpty()) stringResource(R.string.extensions_row_detail)
-                        else stringResource(R.string.extensions_row_count, installed.size, installed.count { it.enabled }),
-                        color = AppMuted, fontSize = 12.sp,
-                    )
-                }
-                androidx.compose.material3.Icon(Icons.Filled.Extension, null, tint = AppMuted,
-                    modifier = Modifier.padding(start = 12.dp).size(22.dp))
-            }
-            // The Spotify account page (plan, privacy, devices), in the app's signed-in browser.
-            androidx.compose.foundation.layout.Column(
-                Modifier.fillMaxWidth().clickable {
-                    onDismiss()
-                    com.music.spotui.ui.screens.AccountBrowser.open(com.music.spotui.di.Graph.app, com.music.spotui.ui.screens.AccountBrowser.ACCOUNT_URL)
-                }.padding(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                Text(stringResource(R.string.account_page_title), color = AppText, fontSize = 16.sp)
-                Text(stringResource(R.string.account_page_detail), color = AppMuted, fontSize = 12.sp)
-            }
+            com.music.spotui.ui.components.BrikDeveloperCard(
+                context = sheetCtx,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
+            )
         }
     }
 }

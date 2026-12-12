@@ -1103,6 +1103,10 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                     onChecked = { com.music.spotui.data.preferences.ShowWhatsNewPref.set(ctx, it) }, detail = "Show the What's New bell in the home header")
             }
             row {
+                ImmersiveSwitchRow("Solid top bar", checked = com.music.spotui.data.preferences.SolidTopBarPref.on,
+                    onChecked = { com.music.spotui.data.preferences.SolidTopBarPref.set(ctx, it) }, detail = "Use a solid background behind the home avatar and filter pills")
+            }
+            row {
                 ImmersiveSwitchRow(stringResource(R.string.settings_system_font_title), checked = com.music.spotui.data.preferences.AppFontPref.system,
                     onChecked = { com.music.spotui.data.preferences.AppFontPref.set(ctx, it) }, detail = stringResource(R.string.settings_system_font_detail))
             }

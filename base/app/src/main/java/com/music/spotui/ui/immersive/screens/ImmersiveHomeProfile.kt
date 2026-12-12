@@ -153,33 +153,43 @@ internal fun ImmersiveProfileSheet(onOpen: (route: String) -> Unit, onDismiss: (
                 )
             }
             HorizontalDivider(color = Immersive.Separator, modifier = Modifier.padding(vertical = 8.dp))
-            SheetRow(stringResource(R.string.settings_title), stringResource(R.string.settings_detail)) {
-                onOpen(Routes.Settings.route)
-            }
-            SheetRow(stringResource(R.string.recap_title), stringResource(R.string.recap_detail)) {
-                onOpen(Routes.Recap.route)
-            }
-            SheetRow(stringResource(R.string.recents_title), stringResource(R.string.recents_detail)) {
-                onOpen(Routes.Recent.route)
-            }
-            // Third-party extensions: installed, enabled, repositories.
-            val extRegistry by com.music.spotui.extensions.Extensions.registry.collectAsState()
-            val installed = extRegistry.extensions
-            SheetRow(
-                stringResource(R.string.extensions_title),
-                if (installed.isEmpty()) stringResource(R.string.extensions_row_detail)
-                else stringResource(R.string.extensions_row_count, installed.size, installed.count { it.enabled }),
+            val sheetCtx = androidx.compose.ui.platform.LocalContext.current
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
             ) {
-                onOpen(Routes.Extensions.route)
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.settings_title),
+                    subtitle = stringResource(R.string.settings_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(0, 4),
+                    onClick = { onOpen(Routes.Settings.route) },
+                )
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.recap_title),
+                    subtitle = stringResource(R.string.recap_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(1, 4),
+                    onClick = { onOpen(Routes.Recap.route) },
+                )
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.recents_title),
+                    subtitle = stringResource(R.string.recents_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(2, 4),
+                    onClick = { onOpen(Routes.Recent.route) },
+                )
+                com.music.spotui.ui.components.BrikSettingsItem(
+                    title = stringResource(R.string.immersive_screens_account_page),
+                    subtitle = stringResource(R.string.immersive_screens_account_page_detail),
+                    shape = com.music.spotui.ui.components.brikSegmentedShape(3, 4),
+                    onClick = {
+                        onDismiss()
+                        AccountBrowser.open(Graph.app, AccountBrowser.ACCOUNT_URL)
+                    },
+                )
             }
-            // The account page (plan, privacy, devices), in the app's signed-in browser.
-            SheetRow(
-                stringResource(R.string.immersive_screens_account_page),
-                stringResource(R.string.immersive_screens_account_page_detail),
-            ) {
-                onDismiss()
-                AccountBrowser.open(Graph.app, AccountBrowser.ACCOUNT_URL)
-            }
+            com.music.spotui.ui.components.BrikDeveloperCard(
+                context = sheetCtx,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
+            )
         }
     }
 }
