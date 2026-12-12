@@ -82,7 +82,7 @@ object SpotifyBrandingPref {
 object ShowFriendsPref {
     private const val KEY = "show_friends_activity"
     private fun prefs(c: Context) = c.getSharedPreferences("myspoti_prefs", Context.MODE_PRIVATE)
-    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, true))
+    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, false))
         private set
     fun set(c: Context, value: Boolean) {
         on = value
@@ -94,7 +94,7 @@ object ShowFriendsPref {
 object ShowWhatsNewPref {
     private const val KEY = "show_whats_new"
     private fun prefs(c: Context) = c.getSharedPreferences("myspoti_prefs", Context.MODE_PRIVATE)
-    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, true))
+    var on by mutableStateOf(prefs(com.music.spotui.di.Graph.app).getBoolean(KEY, false))
         private set
     fun set(c: Context, value: Boolean) {
         on = value

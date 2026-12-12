@@ -205,7 +205,7 @@ fun HomeFeedContent(navController: NavController, feed: HomeFeedModel, facet: St
                         )
                     )
                     .statusBarsPadding()
-                    .padding(bottom = 10.dp)
+                    .padding(bottom = if (solidTopBar) 2.dp else 10.dp)
             ) {
                 HomeHeaderRow(navController, facet, feed.facets, onFacet)
             }
@@ -245,10 +245,11 @@ private fun HomeHeaderRow(navController: NavController, facet: String, facets: L
         val avatarUrl = com.music.spotui.data.api.ProfileCache.imageUrl
         val initial = com.music.spotui.data.api.ProfileCache.name
             ?.trim()?.firstOrNull()?.uppercase() ?: "•"
+        val barVert = if (com.music.spotui.data.preferences.SolidTopBarPref.on) 4.dp else 10.dp
         Box(
             modifier = Modifier
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showProfile = true }
-                .padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 16.dp, end = 10.dp, top = barVert, bottom = barVert),
         ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -281,7 +282,7 @@ private fun HomeHeaderRow(navController: NavController, facet: String, facets: L
         // header (the sheets already carry one).
         Box(
             modifier = Modifier
-                .padding(vertical = 10.dp)
+                .padding(vertical = barVert)
                 .size(width = 1.dp, height = 22.dp)
                 .background(tone(0xFF3E3E3E)),
         )
@@ -292,7 +293,7 @@ private fun HomeHeaderRow(navController: NavController, facet: String, facets: L
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 8.dp, top = barVert, bottom = barVert),
         ) {
             // Spotify's home chips. Once one is picked, as in Spotify: a close chip, the picked one,
             // and joined to it the chips it opens (Following: only what the user follows).

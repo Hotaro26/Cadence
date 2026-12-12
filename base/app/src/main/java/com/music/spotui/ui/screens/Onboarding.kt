@@ -72,5 +72,5 @@ object Onboarding {
      * after it (its look step covers it, [com.music.spotui.data.preferences.LookPref.setChosen]).
      */
     fun lookOfferShown(entry: Entry, showLook: Boolean, showingLogin: Boolean, inPip: Boolean, offered: Boolean, tv: Boolean): Boolean =
-        entry == Entry.APP && !showLook && !showingLogin && !inPip && !offered && !tv
+        false
 }
