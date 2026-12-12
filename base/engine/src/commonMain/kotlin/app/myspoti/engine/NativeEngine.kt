@@ -185,6 +185,7 @@ class NativeEngine(
 
     private var machine: StateMachine? = null
     private var stateIndex = -1
+    @Volatile private var pendingStateSync: Job? = null
     @Volatile private var current: Playback? = null
     private var flushOnFirstPlay = false
     private var lookahead: Lookahead? = null
@@ -453,6 +454,7 @@ class NativeEngine(
      */
     suspend fun seekTo(positionMs: Long) {
         lock.withLock {}
+        pendingStateSync?.join()
         command("seek_to", buildJsonObject { put("value", positionMs.toDouble()) })
     }
 
@@ -805,14 +807,12 @@ class NativeEngine(
             playback
         } finally {
             pending?.cancel()
-            if (acknowledgeAtMs != null || outgoing != null) {
-                scope.launch {
-                    if (acknowledgeAtMs != null) runCatching { ackCommand(acknowledgeAtMs) }
-                    finalizeOutgoing(outgoing, state.id)
-                }
-            }
         }
-        scope.launch {
+        val prevSync = pendingStateSync
+        pendingStateSync = scope.launch {
+            prevSync?.join()
+            if (acknowledgeAtMs != null) runCatching { ackCommand(acknowledgeAtMs) }
+            finalizeOutgoing(outgoing, state.id)
             runCatching { putState(p, "before_track_load", position, previousPosition, speed = 0) }
             runCatching { melody(listOf(Bodies.melodyMessage("jssdk_playback_start", Reports.playbackStart(p, sessionId))), "harmony:${config.sdkVersion}") }
             runCatching { timeline.opened(p, volume) }
