@@ -68,6 +68,13 @@ object SpotifyBrandingPref {
         on = value
         prefs(c).edit().putBoolean(KEY, value).apply()
         com.music.spotui.data.api.SupportReminder.applyBrandingIcon(c)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && c is android.app.Activity) {
+            runCatching {
+                c.splashScreen.setSplashScreenTheme(
+                    if (value) app.myspoti.engine.R.style.Theme_SpotifySplash else app.myspoti.engine.R.style.Theme_Revera
+                )
+            }
+        }
     }
 }
 

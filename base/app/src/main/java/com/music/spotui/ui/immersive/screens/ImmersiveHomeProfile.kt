@@ -180,28 +180,6 @@ internal fun ImmersiveProfileSheet(onOpen: (route: String) -> Unit, onDismiss: (
                 onDismiss()
                 AccountBrowser.open(Graph.app, AccountBrowser.ACCOUNT_URL)
             }
-            com.music.spotui.ui.components.CommunityMenuButton()
-            var perks by remember { mutableStateOf(false) }
-            if (perks) SupporterSheet(onDismiss = { perks = false })
-            SheetRow(stringResource(R.string.badge_sheet_title), stringResource(R.string.badge_row_detail)) {
-                perks = true
-            }
-            // About: version, Discord and source code.
-            var about by remember { mutableStateOf(false) }
-            if (about) AboutSheet(onDismiss = { about = false })
-            SheetRow(stringResource(R.string.creator_biography_section_title), stringResource(R.string.about_detail)) {
-                about = true
-            }
-            // The other Spotify accounts kept on the phone: switch, add, remove.
-            var accounts by remember { mutableStateOf(false) }
-            if (accounts) com.music.spotui.ui.components.AccountsSheet(onDismiss = { accounts = false }, onLeave = { accounts = false; onDismiss() })
-            SheetRow(stringResource(R.string.accounts_switch_row), com.music.spotui.ui.components.switchAccountDetail()) {
-                accounts = true
-            }
-            SheetRow(stringResource(R.string.connect_device_menu_logout), null) {
-                onDismiss()
-                SessionActions.logout(Graph.app)
-            }
         }
     }
 }

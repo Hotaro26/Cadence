@@ -117,8 +117,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (com.music.spotui.data.preferences.SpotifyBrandingPref.on) {
-            setTheme(R.style.Theme_SpotifySplash)
+        val spotifyBranding = com.music.spotui.data.preferences.SpotifyBrandingPref.on
+        if (spotifyBranding) setTheme(R.style.Theme_SpotifySplash)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            runCatching {
+                splashScreen.setSplashScreenTheme(if (spotifyBranding) R.style.Theme_SpotifySplash else R.style.Theme_Revera)
+            }
         }
         super.onCreate(savedInstanceState)
         // Edge to edge on every Android version (15+ enforces it, 14 and older do not): the pages draw
