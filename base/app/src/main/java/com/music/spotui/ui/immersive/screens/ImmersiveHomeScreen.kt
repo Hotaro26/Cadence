@@ -450,13 +450,14 @@ internal fun ShortcutGrid(navController: NavController, items: List<HomeItem>, p
                             .height(56.dp)
                             .clip(Immersive.CoverMedium)
                             .background(Immersive.Raised)
-                            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 8.dp)
                             .pressHint { prefetchHomeItem(item) }
                             .immersiveClickable(onClick = { onHomeItemClick(navController, item) }, onLongClick = onMenu?.let { menu -> { menu(item) } })
                     ) {
                         ImmersiveCover(
                             url = item.imageUrl,
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier
+                                .size(56.dp)
+                                .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 10.dp),
                             shape = Immersive.CoverMedium,
                             border = false,
                         )

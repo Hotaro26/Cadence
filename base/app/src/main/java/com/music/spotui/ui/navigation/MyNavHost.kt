@@ -560,7 +560,7 @@ private fun NavGraphBuilder.page(
             label = "wallpaperCover",
         )
         Box(Modifier.fillMaxSize()
-            .then(if (detailKey != null) Modifier.sharedCardBounds(detailKey, cornerRadius = 18.dp) else Modifier)
+            .then(if (detailKey != null) Modifier.sharedCardBounds(detailKey, cornerRadius = 6.dp) else Modifier)
             .then(if (fade == null) Modifier else Modifier.graphicsLayer { this.alpha = fade.value })
             .background(pageCover.copy(alpha = coverAlpha))) {
             Box(

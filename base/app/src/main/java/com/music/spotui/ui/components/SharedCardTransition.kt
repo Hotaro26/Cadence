@@ -8,12 +8,20 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.music.spotui.data.api.Api
 import com.music.spotui.data.entity.HomeItem
 import com.music.spotui.data.preferences.CardOpenAnimationPref
@@ -55,6 +63,24 @@ fun Modifier.sharedCardBounds(
     val sharedScope = LocalSharedTransitionScope.current ?: return@composed this
     val visibilityScope = LocalCardVisibilityScope.current ?: return@composed this
     val scopedKey = "${LocalCardTabScope.current}:$key"
+    val overlayClip = remember(cornerRadius) {
+        object : SharedTransitionScope.OverlayClip {
+            private val path = Path()
+            override fun getClipPath(
+                sharedContentState: SharedTransitionScope.SharedContentState,
+                bounds: Rect,
+                layoutDirection: LayoutDirection,
+                density: Density,
+            ): Path {
+                val minSideDp = minOf(bounds.width, bounds.height) / density.density
+                val t = ((minSideDp - 48f) / 300f).coerceIn(0f, 1f)
+                val rPx = with(density) { lerp(cornerRadius, 24.dp, t).toPx() }
+                path.rewind()
+                path.addRoundRect(RoundRect(bounds, CornerRadius(rPx, rPx)))
+                return path
+            }
+        }
+    }
     with(sharedScope) {
         this@composed.sharedBounds(
             sharedContentState = rememberSharedContentState(key = scopedKey),
@@ -62,7 +88,7 @@ fun Modifier.sharedCardBounds(
             boundsTransform = CardBoundsTransform,
             resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Crop, Alignment.Center),
             zIndexInOverlay = 1f,
-            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(cornerRadius)),
+            clipInOverlayDuringTransition = overlayClip,
         )
     }
 }
