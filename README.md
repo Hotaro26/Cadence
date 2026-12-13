@@ -5,7 +5,7 @@
 <h1 align="center">Cadence</h1>
 
 <p align="center">
-  <strong>Fast, Native-Grade Android Music Client with Material 3 Expressive Design</strong>
+  <strong>Fast, Native-Grade Spotify Music Client with Material 3 Expressive Design settings while preserving spotify ui</strong>
 </p>
 
 <p align="center">
