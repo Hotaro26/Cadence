@@ -132,14 +132,8 @@ object OfflineDownloader {
      */
     fun ready(auto: Boolean = false): Boolean {
         if (!isDownloadsEnabled(Graph.app)) {
-            scope.launch(Dispatchers.Main) {
-                android.widget.Toast.makeText(Graph.app, app.myspoti.engine.R.string.downloads_off_toast, android.widget.Toast.LENGTH_LONG).show()
-            }
-            return false
-        }
-        if (!com.music.spotui.extensions.Extensions.hasDownloadSource()) {
             if (!auto) scope.launch(Dispatchers.Main) {
-                android.widget.Toast.makeText(Graph.app, app.myspoti.engine.R.string.downloads_need_source, android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(Graph.app, app.myspoti.engine.R.string.downloads_off_toast, android.widget.Toast.LENGTH_LONG).show()
             }
             return false
         }
@@ -464,33 +458,105 @@ object OfflineDownloader {
         // The last error of a file that could not be fetched (not refused or failed a check): the song is then
         // a download that failed and can be tried again, not a recording that was not found.
         var fetchError: Exception? = null
-        val fetched = com.music.spotui.extensions.Extensions.download(
-            track, queryQuality(quality),
-            fit = { files -> files.maxOf { downloadFit(quality, it) } },
-            bestFit = BEST_FIT,
-            graceMs = { best -> if (best >= BEST_FIT) GRACE_BEST_MS else GRACE_MS },
-        ) { offers ->
-            seen += offers.map { it.name }
-            val files = downloadOrder(quality, offers.map { it.files })
-            Log.i(TAG, "${meta.title}: trying ${files.size} files from ${offers.joinToString { it.name }}")
-            files.firstNotNullOfOrNull { (i, file) ->
-                if (required && !DownloadQualityPolicy.matches(quality.name, file.lossless, file.bitDepth, file.sampleRate, allowUnknown = true)) {
-                    qualityRejected = true
-                    return@firstNotNullOfOrNull null
+        if (com.music.spotui.extensions.Extensions.hasDownloadSource()) {
+            val fetched = com.music.spotui.extensions.Extensions.download(
+                track, queryQuality(quality),
+                fit = { files -> files.maxOf { downloadFit(quality, it) } },
+                bestFit = BEST_FIT,
+                graceMs = { best -> if (best >= BEST_FIT) GRACE_BEST_MS else GRACE_MS },
+            ) { offers ->
+                seen += offers.map { it.name }
+                val files = downloadOrder(quality, offers.map { it.files })
+                Log.i(TAG, "${meta.title}: trying ${files.size} files from ${offers.joinToString { it.name }}")
+                files.firstNotNullOfOrNull { (i, file) ->
+                    if (required && !DownloadQualityPolicy.matches(quality.name, file.lossless, file.bitDepth, file.sampleRate, allowUnknown = true)) {
+                        qualityRejected = true
+                        return@firstNotNullOfOrNull null
+                    }
+                    tried++
+                    fetchOne(r, meta, out, file, offers[i].extensionId, offers[i].name, quality, required,
+                        onQualityRejected = { qualityRejected = true }, onFetchError = { fetchError = it })
                 }
-                tried++
-                fetchOne(r, meta, out, file, offers[i].extensionId, offers[i].name, quality, required,
-                    onQualityRejected = { qualityRejected = true }, onFetchError = { fetchError = it })
+            }
+            if (fetched != null) {
+                com.music.spotui.extensions.Extensions.downloaded(fetched.extensionId, meta.title)
+                return fetched
             }
         }
-        if (fetched != null) {
-            com.music.spotui.extensions.Extensions.downloaded(fetched.extensionId, meta.title)
-            return fetched
+        if (!(required && qualityRejected)) {
+            fetchFromNewPipe(meta, out, quality)?.let { return it }
         }
         if (seen.isEmpty()) throw Unavailable("no download source has this song")
         fetchError?.let { throw IOException("none of the $tried files from ${seen.joinToString()} could be fetched: ${it.message}", it) }
         if (required && qualityRejected) throw QualityUnavailable(quality.name)
         throw Unavailable("none of the $tried files from ${seen.joinToString()} could be used")
+    }
+
+    /**
+     * Built-in fallback using NewPipe ([com.music.spotui.video.YouTubeSource]): resolves a matching
+     * YouTube Music / YouTube audio stream, downloads M4A via [RangeAudioDownload], and verifies
+     * decodable audio + duration against Spotify metadata before cover/lyrics embedding runs.
+     */
+    private suspend fun fetchFromNewPipe(
+        meta: Meta,
+        out: File,
+        quality: com.music.spotui.data.preferences.DownloadQuality,
+    ): Fetched? {
+        currentCoroutineContext().ensureActive()
+        val ytUrl = runInterruptible(Dispatchers.IO) {
+            (com.music.spotui.video.YouTubeSource.findSong(meta.title, meta.artist, meta.durationMs)
+                ?: com.music.spotui.video.YouTubeSource.findAudio(meta.title, meta.artist, meta.durationMs))?.url
+        } ?: return null
+        val info = try {
+            runInterruptible(Dispatchers.IO) { com.music.spotui.video.YouTubeSource.info(ytUrl) }
+        } catch (t: Throwable) {
+            currentCoroutineContext().ensureActive()
+            if (t.message?.contains("403") != true) throw t
+            runInterruptible(Dispatchers.IO) { com.music.spotui.video.YouTubeSource.info(ytUrl, fresh = true) }
+        }
+        val m4aStreams = info.audioStreams
+            .filter { it.format == org.schabi.newpipe.extractor.MediaFormat.M4A }
+            .let { list ->
+                if (quality == com.music.spotui.data.preferences.DownloadQuality.SMALL) {
+                    list.sortedBy { if (it.averageBitrate > 0) it.averageBitrate else Int.MAX_VALUE }
+                } else {
+                    list.sortedByDescending { it.averageBitrate }
+                }
+            }
+        if (m4aStreams.isEmpty()) return null
+        for (stream in m4aStreams.take(3)) {
+            currentCoroutineContext().ensureActive()
+            val ok = try {
+                out.delete()
+                com.music.spotui.video.RangeAudioDownload.fetch(
+                    com.music.spotui.video.YouTubeSource.http,
+                    stream.content,
+                    out,
+                    com.music.spotui.video.MusicVideoController.streamHeaders(stream.content),
+                )
+                checkAudio(out, meta)
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w(TAG, "${meta.title}: NewPipe M4A stream failed: ${t.message}")
+                out.delete()
+                false
+            }
+            if (ok) {
+                val kbps = stream.averageBitrate.takeIf { it > 0 }?.let { " ${it} kbit/s" }.orEmpty()
+                Log.i(TAG, "${meta.title}: saved YouTube M4A$kbps via NewPipe")
+                return Fetched(
+                    provider = "YouTube M4A$kbps",
+                    isrcMatched = false,
+                    extensionId = "newpipe",
+                    lossy = "m4a",
+                    qualityFallback = quality == com.music.spotui.data.preferences.DownloadQuality.HI_RES ||
+                        quality == com.music.spotui.data.preferences.DownloadQuality.CD,
+                )
+            }
+        }
+        return null
     }
 
     /**
