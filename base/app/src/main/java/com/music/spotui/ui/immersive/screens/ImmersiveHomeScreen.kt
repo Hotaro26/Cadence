@@ -99,6 +99,8 @@ fun ImmersiveHomeScreen(navController: NavController) {
     val homeViewModel: HomeViewModel = viewModel()
     val home by homeViewModel.home.collectAsState()
     val refreshing by homeViewModel.refreshing.collectAsState()
+    val engineReady by app.myspoti.host.android.MyspotiRuntime.api.ready.collectAsState()
+    val launchOrRefreshing = refreshing || home is Response.Loading || (!com.music.spotui.di.YtmRuntime.chosen && !engineReady)
     val loadingMore by homeViewModel.loadingMore.collectAsState()
     val moreError by homeViewModel.moreError.collectAsState()
     var menu by remember { mutableStateOf<HomeItem?>(null) }
@@ -206,7 +208,7 @@ fun ImmersiveHomeScreen(navController: NavController) {
             .collect { (last, count) -> if (last != null && count > 0 && last >= count - 3) homeViewModel.loadMore() }
     }
     Box(Modifier.fillMaxSize().background(Immersive.PageFill)) {
-        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = refreshing, onRefresh = homeViewModel::refresh) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(isRefreshing = launchOrRefreshing, onRefresh = homeViewModel::refresh) {
         LazyColumn(
             state = listState,
             // The greeting is the floating header's own title, so the feed starts right under it
@@ -446,11 +448,11 @@ internal fun ShortcutGrid(navController: NavController, items: List<HomeItem>, p
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
+                            .clip(Immersive.CoverMedium)
+                            .background(Immersive.Raised)
                             .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 8.dp)
                             .pressHint { prefetchHomeItem(item) }
                             .immersiveClickable(onClick = { onHomeItemClick(navController, item) }, onLongClick = onMenu?.let { menu -> { menu(item) } })
-                            .clip(Immersive.CoverMedium)
-                            .background(Immersive.Raised),
                     ) {
                         ImmersiveCover(
                             url = item.imageUrl,

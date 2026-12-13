@@ -24,7 +24,7 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 
 val LocalCardVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
-internal const val CARD_TRANSFORM_MS = 220
+internal const val CARD_TRANSFORM_MS = 260
 
 /**
  * Scope prefix of the current root tab ("home", "search", "library") so matching items on
@@ -60,7 +60,7 @@ fun Modifier.sharedCardBounds(
             sharedContentState = rememberSharedContentState(key = scopedKey),
             animatedVisibilityScope = visibilityScope,
             boundsTransform = CardBoundsTransform,
-            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Crop, Alignment.TopCenter),
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Crop, Alignment.Center),
             zIndexInOverlay = 1f,
             clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(cornerRadius)),
         )

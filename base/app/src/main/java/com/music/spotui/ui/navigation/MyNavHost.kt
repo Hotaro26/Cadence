@@ -73,6 +73,28 @@ fun MyNavHost(
     val cardAnimState = androidx.compose.runtime.rememberUpdatedState(com.music.spotui.data.preferences.CardOpenAnimationPref.on)
     val activeTabScope = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("home") }
 
+    // Warm detail-screen classes and TrackOrder SharedPreferences off the main thread right after
+    // Home appears so the very first card tap never stalls on cold classloading or disk I/O.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(650)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.music.spotui.ui.screens.TrackOrder.load(context, "")
+            val classes = arrayOf(
+                "com.music.spotui.ui.screens.ContextViewModel",
+                "com.music.spotui.ui.screens.ContextScreenKt",
+                "com.music.spotui.ui.immersive.screens.ImmersiveContextScreenKt",
+                "com.music.spotui.ui.screens.ArtistScreenKt",
+                "com.music.spotui.ui.immersive.screens.ImmersiveArtistScreenKt",
+                "com.music.spotui.ui.screens.SmartShuffle",
+                "com.music.spotui.data.offline.OfflineCollections",
+                "com.music.spotui.di.Palette",
+                "com.music.spotui.data.api.EditablePlaylists",
+                "com.music.spotui.ui.components.LoaderKt",
+            )
+            classes.forEach { runCatching { Class.forName(it) } }
+        }
+    }
+
     com.music.spotui.ui.components.ArtistChooserHost()
     SharedTransitionLayout {
         androidx.compose.runtime.CompositionLocalProvider(
@@ -386,22 +408,28 @@ private fun NavBackStackEntry.isCardDetail(): Boolean {
 }
 
 private fun cardOpenEnter(): EnterTransition =
-    fadeIn(tween(140, easing = Decelerate))
+    scaleIn(
+        initialScale = 0.999f,
+        animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Decelerate),
+    )
 
 private fun cardBackdropExit(): ExitTransition =
     scaleOut(
         targetScale = 0.94f,
         animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Standard),
-    ) + fadeOut(tween(150, easing = Accelerate))
+    )
 
 private fun cardBackdropPopEnter(): EnterTransition =
     scaleIn(
         initialScale = 0.94f,
         animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Decelerate),
-    ) + fadeIn(tween(160, easing = Decelerate))
+    )
 
 private fun cardCloseExit(): ExitTransition =
-    fadeOut(tween(140, easing = Accelerate))
+    scaleOut(
+        targetScale = 0.999f,
+        animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Accelerate),
+    )
 
 private fun detailSharedKey(entry: NavBackStackEntry): String? {
     val route = entry.destination.route ?: return null
@@ -498,9 +526,11 @@ private fun NavGraphBuilder.page(
         }
     }
     val immersive = isImmersive()
+    val detailKey = detailSharedKey(entry)
+    val solidCardMorph = com.music.spotui.data.preferences.CardOpenAnimationPref.on && detailKey != null
     // Immersive: the page runs its own fade (ImmersiveMotion.PageFade) and hands it to the Liquid
     // Glass recording it, which then fades with it on every frame of the transition.
-    val fade = if (!immersive) null else scope.transition.animateFloat(
+    val fade = if (!immersive || solidCardMorph) null else scope.transition.animateFloat(
         transitionSpec = {
             val ms = if (targetState == androidx.compose.animation.EnterExitState.Visible) IFade.enterMs else IFade.exitMs
             tween(ms)
@@ -529,9 +559,8 @@ private fun NavGraphBuilder.page(
             animationSpec = androidx.compose.animation.core.tween(180),
             label = "wallpaperCover",
         )
-        val detailKey = detailSharedKey(entry)
         Box(Modifier.fillMaxSize()
-            .then(if (detailKey != null) Modifier.sharedCardBounds(detailKey, cornerRadius = 0.dp) else Modifier)
+            .then(if (detailKey != null) Modifier.sharedCardBounds(detailKey, cornerRadius = 18.dp) else Modifier)
             .then(if (fade == null) Modifier else Modifier.graphicsLayer { this.alpha = fade.value })
             .background(pageCover.copy(alpha = coverAlpha))) {
             Box(

@@ -98,6 +98,8 @@ fun HomeScreen(navController: NavController){
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { homeViewModel.refreshIfStale() }
     val home by homeViewModel.home.collectAsState()
     val refreshing by homeViewModel.refreshing.collectAsState()
+    val engineReady by app.myspoti.host.android.MyspotiRuntime.api.ready.collectAsState()
+    val launchOrRefreshing = refreshing || home is Response.Loading || (!com.music.spotui.di.YtmRuntime.chosen && !engineReady)
 
     Surface(
         color = com.music.spotui.ui.theme.PageFill,
@@ -116,7 +118,7 @@ fun HomeScreen(navController: NavController){
                     navController = navController,
                     feed = feed,
                     facet = homeViewModel.facet.value,
-                    refreshing = refreshing,
+                    refreshing = launchOrRefreshing,
                     layoutSeed = homeViewModel.layoutSeed.longValue,
                     onRefresh = homeViewModel::refresh,
                     onFacet = { homeViewModel.selectFacet(it) },
@@ -125,20 +127,26 @@ fun HomeScreen(navController: NavController){
 
             // No feed to show (loading, empty chip, error): keep the chips on screen
             // so the user can always switch back to "Tout".
-            else -> androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                HomeHeaderRow(navController, homeViewModel.facet.value) { homeViewModel.selectFacet(it) }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    when {
-                        // Fading out as the feed fades in: still the placeholder.
-                        home is Response.Loading || hasFeed -> Loader(SkeletonKind.Home)
-                        else -> androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = if (home is Response.Error) stringResource(R.string.home_error) else stringResource(R.string.home_empty),
-                                color = AppText,
-                                textAlign = TextAlign.Center,
-                            )
-                            if (home is Response.Error) androidx.compose.material3.TextButton(onClick = { homeViewModel.retry() }) {
-                                Text(stringResource(R.string.home_retry), color = AppAccent)
+            else -> androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                isRefreshing = launchOrRefreshing,
+                onRefresh = homeViewModel::refresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+                    HomeHeaderRow(navController, homeViewModel.facet.value) { homeViewModel.selectFacet(it) }
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        when {
+                            // Fading out as the feed fades in: still the placeholder.
+                            home is Response.Loading || hasFeed -> Loader(SkeletonKind.Home)
+                            else -> androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = if (home is Response.Error) stringResource(R.string.home_error) else stringResource(R.string.home_empty),
+                                    color = AppText,
+                                    textAlign = TextAlign.Center,
+                                )
+                                if (home is Response.Error) androidx.compose.material3.TextButton(onClick = { homeViewModel.retry() }) {
+                                    Text(stringResource(R.string.home_retry), color = AppAccent)
+                                }
                             }
                         }
                     }
@@ -487,9 +495,9 @@ private fun HomeShortcutGrid(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 4.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .background(Color(GridBackground.toArgb()))
+                            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 8.dp)
                             .pressable(0.98f, onPressHint = { prefetchHomeItem(item) }, onLongClick = { onMenu(item) }) { onHomeItemClick(navController, item) }
                             ,
                     ) {
