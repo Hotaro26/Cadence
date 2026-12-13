@@ -2,7 +2,9 @@ package com.music.spotui.ui.navigation
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
@@ -82,32 +84,42 @@ fun MyNavHost(
         // their 0.1-0.2 s: the owner's call, a page change read as a hard block without them.
         // The Immersive look pushes pages like a navigation stack (ImmersiveMotion.Pages).
         enterTransition = {
+            val isTab = isTabSwitch(initialState, targetState)
+            com.music.spotui.ui.components.SharedCardGate.enabled = !isTab
             when {
                 reduceState.value -> EnterTransition.None
+                isTab -> tabPopEnter()
                 cardAnimState.value && targetState.isCardDetail() -> cardOpenEnter()
                 immersiveState.value -> IPages.enter(false)(this)
                 else -> navEnter(initialState, targetState)
             }
         },
         exitTransition = {
+            val isTab = isTabSwitch(initialState, targetState)
             when {
                 reduceState.value -> ExitTransition.None
+                isTab -> tabPopExit()
                 cardAnimState.value && targetState.isCardDetail() -> cardBackdropExit()
                 immersiveState.value -> IPages.exit(false)(this)
                 else -> navExit(initialState, targetState)
             }
         },
         popEnterTransition = {
+            val isTab = isTabSwitch(initialState, targetState)
+            com.music.spotui.ui.components.SharedCardGate.enabled = !isTab
             when {
                 reduceState.value -> EnterTransition.None
+                isTab -> tabPopEnter()
                 cardAnimState.value && initialState.isCardDetail() -> cardBackdropPopEnter()
                 immersiveState.value -> IPages.popEnter(false)(this)
                 else -> navPopEnter(initialState, targetState)
             }
         },
         popExitTransition = {
+            val isTab = isTabSwitch(initialState, targetState)
             when {
                 reduceState.value -> ExitTransition.None
+                isTab -> tabPopExit()
                 cardAnimState.value && initialState.isCardDetail() -> cardCloseExit()
                 immersiveState.value -> IPages.popExit(false)(this)
                 else -> navPopExit(initialState, targetState)
@@ -357,6 +369,7 @@ private val cardRoutePrefixes = listOf(
     Routes.Show.route,
     Routes.Episode.route,
     Routes.Category.route,
+    Routes.NewReleases.route,
     Routes.Folder.route,
     Routes.LocalPlaylist.route,
     "ytmbrowse",
@@ -369,28 +382,29 @@ private fun NavBackStackEntry.isCardDetail(): Boolean {
 }
 
 private fun cardOpenEnter(): EnterTransition =
-    fadeIn(tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Decelerate))
+    fadeIn(tween(160, easing = Decelerate))
 
 private fun cardBackdropExit(): ExitTransition =
     scaleOut(
-        targetScale = 0.94f,
+        targetScale = 0.95f,
         animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Standard),
-    ) + fadeOut(tween(240, easing = Accelerate))
+    ) + fadeOut(tween(180, easing = Accelerate))
 
 private fun cardBackdropPopEnter(): EnterTransition =
     scaleIn(
-        initialScale = 0.94f,
+        initialScale = 0.95f,
         animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Decelerate),
-    ) + fadeIn(tween(260, easing = Decelerate))
+    ) + fadeIn(tween(200, easing = Decelerate))
 
 private fun cardCloseExit(): ExitTransition =
-    fadeOut(tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS - 40, easing = Accelerate))
+    fadeOut(tween(160, easing = Accelerate))
 
 private fun detailSharedKey(entry: NavBackStackEntry): String? {
     val route = entry.destination.route ?: return null
     val args = entry.arguments
     return when {
         route == Routes.Liked.route -> "liked"
+        route == Routes.NewReleases.route -> "category:new-releases"
         route.startsWith("${Routes.Playlist.route}/") ->
             args?.getString("pId")?.takeIf { it.isNotBlank() }?.let { "playlist:${it.substringAfterLast(':')}" }
         route.startsWith("${Routes.Album.route}/") ->
@@ -433,6 +447,12 @@ private fun pageIn(fromRight: Boolean): EnterTransition =
 private fun pageOut(toLeft: Boolean): ExitTransition =
     slideOutHorizontally(tween(PAGE_MS, easing = Standard)) { (it * SHIFT).toInt() * if (toLeft) -1 else 1 } +
         fadeOut(tween(FADE_OUT_MS, easing = Accelerate))
+
+private fun tabPopEnter(): EnterTransition =
+    scaleIn(initialScale = 0.94f, animationSpec = tween(150)) + fadeIn(animationSpec = tween(150))
+
+private fun tabPopExit(): ExitTransition =
+    scaleOut(targetScale = 0.94f, animationSpec = tween(150)) + fadeOut(animationSpec = tween(150))
 
 private fun navEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
     isTabSwitch(from, to) -> fadeIn(tween(TAB_MS, easing = Decelerate))

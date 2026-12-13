@@ -50,6 +50,8 @@ import com.music.spotui.data.entity.LibraryEntry
 import com.music.spotui.ui.components.Loader
 import com.music.spotui.ui.components.Snackbar
 import com.music.spotui.ui.navigation.playlistRoute
+import com.music.spotui.ui.components.libraryEntrySharedKey
+import com.music.spotui.ui.components.sharedCardBounds
 import com.music.spotui.ui.viewmodel.CategoryViewModel
 
 @Composable
@@ -114,7 +116,8 @@ private fun CategoryGrid(entries: List<LibraryEntry>, navController: NavControll
     ) {
         items(entries) { entry ->
             Column(
-                modifier = Modifier.pressable(0.96f, onPressHint = { if (entry.isPlaylist) ContextViewModel.prefetch("playlist", entry.spotifyId) }) {
+                modifier = Modifier
+                    .sharedCardBounds(libraryEntrySharedKey(entry), cornerRadius = 6.dp).pressable(0.96f, onPressHint = { if (entry.isPlaylist) ContextViewModel.prefetch("playlist", entry.spotifyId) }) {
                     navController.navigate(categoryEntryRoute(entry))
                 }
                     

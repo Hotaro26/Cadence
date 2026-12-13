@@ -41,6 +41,7 @@ import app.myspoti.host.android.MyspotiRuntime
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.music.spotui.data.api.Features
+import com.music.spotui.ui.components.sharedCardBounds
 import com.music.spotui.ui.components.spotifyImageUrl
 import com.music.spotui.ui.immersive.Immersive
 import com.music.spotui.ui.immersive.components.immersiveClickable
@@ -92,6 +93,7 @@ internal fun BrowseTileRow(
                 modifier = Modifier
                     .weight(1f)
                     .aspectRatio(TileAspect)
+                    .sharedCardBounds("category:${tile.key}", cornerRadius = 10.dp)
                     .clip(TileShape)
                     .immersiveClickable(onClick = { onClick(tile) }),
             )

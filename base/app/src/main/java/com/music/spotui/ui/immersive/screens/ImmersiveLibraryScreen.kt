@@ -119,6 +119,8 @@ import com.music.spotui.ui.navigation.folderRoute
 import com.music.spotui.ui.navigation.localPlaylistRoute
 import com.music.spotui.ui.navigation.showRoute
 import com.music.spotui.ui.navigation.playlistRoute
+import com.music.spotui.ui.components.libraryEntrySharedKey
+import com.music.spotui.ui.components.sharedCardBounds
 import com.music.spotui.ui.screens.ContextViewModel
 import com.music.spotui.ui.screens.LOCAL_PLAYLIST_PREFIX
 import com.music.spotui.ui.screens.LibraryCreateSheet
@@ -618,6 +620,7 @@ internal fun LibraryList(
                             if (dragged) { scaleX = 1.03f; scaleY = 1.03f }
                         }
                         .background(if (dragged) Immersive.Raised else androidx.compose.ui.graphics.Color.Transparent, Immersive.CoverMedium)
+                        .sharedCardBounds(libraryEntrySharedKey(entry), cornerRadius = 10.dp)
                         .pressHint { prefetchLibraryEntry(entry) }
                         .immersiveClickable(onClick = { openLibraryEntry(entry, navController) }, pressedScale = 0.98f)
                         // Inside the clickable, so a long press that ends without moving opens nothing.
@@ -649,6 +652,7 @@ internal fun LibraryList(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .sharedCardBounds(artist.id.takeIf { it.isNotBlank() }?.let { "artist:${it.substringAfterLast(':')}" }, cornerRadius = 10.dp)
                             .immersiveClickable(onClick = { navController.navigate(artistRoute(artist.name, artist.id)) }, pressedScale = 0.98f)
                             .padding(horizontal = Immersive.Gutter, vertical = 4.dp),
                     ) {
@@ -836,6 +840,7 @@ private fun LibraryGrid(
                         translationY = if (dragged) dragOffset.y else 0f
                         if (dragged) { scaleX = 1.06f; scaleY = 1.06f }
                     }
+                    .sharedCardBounds(libraryEntrySharedKey(entry), cornerRadius = 10.dp)
                     .pressHint { prefetchLibraryEntry(entry) }
                     .immersiveClickable(onClick = { openLibraryEntry(entry, navController) })
                     .then(
@@ -880,7 +885,9 @@ private fun LibraryGrid(
             itemsIndexed(artists, key = { _, a -> "artist:${a.id.ifBlank { a.name }}" }) { _, artist ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.immersiveClickable(onClick = { navController.navigate(artistRoute(artist.name, artist.id)) }),
+                    modifier = Modifier
+                        .sharedCardBounds(artist.id.takeIf { it.isNotBlank() }?.let { "artist:${it.substringAfterLast(':')}" }, cornerRadius = 10.dp)
+                        .immersiveClickable(onClick = { navController.navigate(artistRoute(artist.name, artist.id)) }),
                 ) {
                     ImmersiveCover(artist.coverUri, Modifier.fillMaxWidth().aspectRatio(1f), CircleShape)
                     Spacer(Modifier.height(6.dp))

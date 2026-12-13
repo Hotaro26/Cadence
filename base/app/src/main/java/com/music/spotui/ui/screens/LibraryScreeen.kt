@@ -103,6 +103,8 @@ import com.music.spotui.ui.navigation.playlistRoute
 import com.music.spotui.ui.navigation.folderRoute
 import com.music.spotui.ui.navigation.localPlaylistRoute
 import com.music.spotui.ui.navigation.showRoute
+import com.music.spotui.ui.components.libraryEntrySharedKey
+import com.music.spotui.ui.components.sharedCardBounds
 import com.music.spotui.ui.theme.AppBackground
 import com.music.spotui.ui.theme.AppPalette
 import com.music.spotui.ui.viewmodel.LibraryViewModel
@@ -552,6 +554,7 @@ fun SumUpLibraryScreen(
                         if (dragged) { scaleX = 1.03f; scaleY = 1.03f }
                     }
                     .background(if (dragged) tone(0xFF2A2A2A) else Color.Transparent, RoundedCornerShape(8.dp))
+                    .sharedCardBounds(libraryEntrySharedKey(entry), cornerRadius = 6.dp)
                     .pressable(0.96f, onPressHint = { prefetchLibraryEntry(entry) }) { openLibraryEntry(entry, navController) }
                     // Inside the clickable, so a long press that ends without moving opens nothing.
                     .then(if (!movable) Modifier else Modifier.pointerInput(key) {
@@ -601,7 +604,9 @@ fun SumUpLibraryScreen(
             items(followedArtists, key = { "list:${it.id}" }) { artist ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.pressable(0.96f) { navController.navigate(artistRoute(artist.name, artist.id)) }
+                    modifier = Modifier
+                        .sharedCardBounds(artist.id.takeIf { it.isNotBlank() }?.let { "artist:${it.substringAfterLast(':')}" }, cornerRadius = 8.dp)
+                        .pressable(0.96f) { navController.navigate(artistRoute(artist.name, artist.id)) }
                         .fillMaxWidth()
                         .padding(20.dp, 6.dp)
                         
@@ -797,6 +802,7 @@ fun LibraryGridScreen(
                         translationY = if (dragged) dragOffset.y else 0f
                         if (dragged) { scaleX = 1.06f; scaleY = 1.06f }
                     }
+                    .sharedCardBounds(libraryEntrySharedKey(entry), cornerRadius = 6.dp)
                     .pressable(0.96f, onPressHint = { prefetchLibraryEntry(entry) }) { openLibraryEntry(entry, navController) }
                     .then(if (!movable) Modifier else Modifier.pointerInput(key) {
                         try { detectDragGesturesAfterLongPress(
@@ -834,7 +840,9 @@ fun LibraryGridScreen(
             items(followedArtists, key = { "grid:${it.id}" }) { artist ->
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.pressable(0.96f) { navController.navigate(artistRoute(artist.name, artist.id)) }
+                    modifier = Modifier
+                        .sharedCardBounds(artist.id.takeIf { it.isNotBlank() }?.let { "artist:${it.substringAfterLast(':')}" }, cornerRadius = 8.dp)
+                        .pressable(0.96f) { navController.navigate(artistRoute(artist.name, artist.id)) }
                 ) {
                     GlideImage(
                         modifier = Modifier

@@ -23,6 +23,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import com.music.spotui.ui.components.libraryEntrySharedKey
+import com.music.spotui.ui.components.sharedCardBounds
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -104,6 +106,7 @@ private fun CategoryCard(entry: LibraryEntry, navController: NavController) {
         },
         modifier = Modifier
             .fillMaxWidth()
+            .sharedCardBounds(libraryEntrySharedKey(entry), cornerRadius = 10.dp)
             .pressHint { if (entry.isPlaylist) ContextViewModel.prefetch("playlist", entry.spotifyId) },
     )
 }
