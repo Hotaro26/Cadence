@@ -107,7 +107,6 @@ internal fun rememberTabNavigation(navController: NavController): TabNavigation 
                 navController.navigate(item.route) { launchSingleTop = true }
             }
         } else {
-            com.music.spotui.ui.components.SharedCardGate.enabled = false
             selectedTab = item.route
             navController.navigate(item.route) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }

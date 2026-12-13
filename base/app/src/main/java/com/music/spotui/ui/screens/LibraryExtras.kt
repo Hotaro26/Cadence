@@ -609,7 +609,7 @@ internal fun removable(entry: LibraryEntry, me: String? = com.music.spotui.data.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryItemSheet(entry: LibraryEntry, onDismiss: () -> Unit, onChanged: () -> Unit) {
+fun LibraryItemSheet(entry: LibraryEntry, onDismiss: () -> Unit, onChanged: () -> Unit, allowPin: Boolean = true) {
     if (entry.uri.startsWith("ytmusic:")) {
         com.music.spotui.ui.components.YtmItemMenu(entry, onDismiss, onChanged)
         return
@@ -655,7 +655,7 @@ fun LibraryItemSheet(entry: LibraryEntry, onDismiss: () -> Unit, onChanged: () -
                         com.music.spotui.di.CollectionQueue.queue(entry.uri, next = false); onDismiss()
                     }
                 }
-                if (entry.uri.startsWith("spotify:")) SheetRow(Icons.Outlined.PushPin, stringResource(if (entry.pinned) R.string.library_unpin else R.string.library_pin)) {
+                if (allowPin && entry.uri.startsWith("spotify:")) SheetRow(Icons.Outlined.PushPin, stringResource(if (entry.pinned) R.string.library_unpin else R.string.library_pin)) {
                     act(LibraryEdits.Pin(entry.uri, !entry.pinned)) { if (entry.pinned) api.library.unpin(entry.uri) else api.library.pin(entry.uri) }
                 }
                 if (entry.uri.startsWith("spotify:") && (entry.isPlaylist || entry.isFolder)) SheetRow(Icons.Outlined.DriveFileMove, stringResource(R.string.library_move_to_folder)) { moving = true }

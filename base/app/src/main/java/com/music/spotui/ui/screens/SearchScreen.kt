@@ -626,10 +626,10 @@ fun SearchShowRow(show: com.music.spotui.data.entity.PodcastModel, onClick: () -
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .sharedCardBounds(show.id.takeIf { it.isNotBlank() }?.let { "show:${it.substringAfterLast(':')}" }, cornerRadius = 6.dp)
-            .pressable(0.96f) { onClick() }
             .fillMaxWidth()
             .padding(16.dp, 8.dp)
+            .sharedCardBounds(show.id.takeIf { it.isNotBlank() }?.let { "show:${it.substringAfterLast(':')}" }, cornerRadius = 6.dp)
+            .pressable(0.98f) { onClick() }
             ,
     ) {
         GlideImage(
@@ -659,10 +659,10 @@ fun SearchArtistRow(artist: com.music.spotui.data.entity.ArtistsModel, onClick: 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .sharedCardBounds(artist.id.takeIf { it.isNotBlank() }?.let { "artist:${it.substringAfterLast(':')}" }, cornerRadius = 8.dp)
-            .pressable(0.96f) { onClick() }
             .fillMaxWidth()
             .padding(16.dp, 8.dp)
+            .sharedCardBounds(artist.id.takeIf { it.isNotBlank() }?.let { "artist:${it.substringAfterLast(':')}" }, cornerRadius = 8.dp)
+            .pressable(0.98f) { onClick() }
             ,
     ) {
         GlideImage(
@@ -689,10 +689,10 @@ fun SearchAlbumRow(album: com.music.spotui.data.entity.AlbumsModel, onClick: () 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .sharedCardBounds(album.spotifyId.takeIf { it.isNotBlank() }?.let { "album:${it.substringAfterLast(':')}" }, cornerRadius = 6.dp)
-            .pressable(0.96f) { onClick() }
             .fillMaxWidth()
             .padding(16.dp, 8.dp)
+            .sharedCardBounds(album.spotifyId.takeIf { it.isNotBlank() }?.let { "album:${it.substringAfterLast(':')}" }, cornerRadius = 6.dp)
+            .pressable(0.98f) { onClick() }
             ,
     ) {
         GlideImage(
@@ -719,8 +719,10 @@ fun SearchPlaylistRow(playlist: com.music.spotui.data.entity.LibraryEntry, onCli
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp, 8.dp)
             .sharedCardBounds(libraryEntrySharedKey(playlist), cornerRadius = 6.dp)
-            .pressable(0.96f) { onClick() }.fillMaxWidth().padding(16.dp, 8.dp),
+            .pressable(0.98f) { onClick() },
     ) {
         GlideImage(
             modifier = Modifier.padding(0.dp, 0.dp, 10.dp, 0.dp).size(48.dp).clip(RoundedCornerShape(6.dp)),
@@ -789,7 +791,8 @@ fun BrowseAllSection(onCategoryClick: (genre: String, title: String) -> Unit) {
                         t.title,
                         t.color,
                         t.image,
-                        Modifier.weight(1f).sharedCardBounds("category:${t.key}", cornerRadius = 8.dp),
+                        Modifier.weight(1f),
+                        sharedKey = "category:${t.key}",
                     ) { onCategoryClick(t.key, t.title) }
                 }
                 // Keep the tiles' width on a last row that is not full.
@@ -808,11 +811,13 @@ private fun BrowseCategoryTile(
     color: Color,
     cover: String,
     modifier: Modifier = Modifier,
+    sharedKey: String? = null,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = modifier
             .height(96.dp)
+            .sharedCardBounds(sharedKey, cornerRadius = 8.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(color)
             .clickable(

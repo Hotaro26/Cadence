@@ -651,9 +651,10 @@ private fun ContextContent(navController: NavController, vm: ContextViewModel, p
     val saved by vm.savedUris
     val contextSaved by vm.contextSaved
 
+    val settled by com.music.spotui.ui.navigation.LocalPageSettled.current
     var tintTarget by remember { mutableStateOf(Palette.cachedSecond(p.coverUri) ?: tone(0xFF3A3A3A)) }
-    LaunchedEffect(p.coverUri) {
-        if (p.coverUri.isNotBlank()) Palette().extractSecondColorFromCoverUrl(context, p.coverUri) { tintTarget = it }
+    LaunchedEffect(p.coverUri, settled) {
+        if (settled && p.coverUri.isNotBlank()) Palette().extractSecondColorFromCoverUrl(context, p.coverUri) { tintTarget = it }
     }
     val tint by androidx.compose.animation.animateColorAsState(tintTarget, androidx.compose.animation.core.tween(350), label = "tint")
     var menuSong by remember { mutableStateOf<SongsModel?>(null) }
@@ -674,7 +675,7 @@ private fun ContextContent(navController: NavController, vm: ContextViewModel, p
     var leaveAsk by remember { mutableStateOf(false) }
     // The profile id comes once per session (and is no Compose state): `name` is set just before it,
     // so reading it here redraws the page when the id is there.
-    LaunchedEffect(Unit) { com.music.spotui.data.api.ProfileCache.ensure(context) }
+    LaunchedEffect(settled) { if (settled) com.music.spotui.data.api.ProfileCache.ensure(context) }
     val ownPlaylist = com.music.spotui.data.api.ProfileCache.let { cache ->
         cache.name
         cache.id?.let { id -> p.ownerUri == "spotify:user:$id" } == true
@@ -788,7 +789,7 @@ private fun ContextContent(navController: NavController, vm: ContextViewModel, p
     }
     var selectedGenre by remember(p.uri) { mutableStateOf<com.music.spotui.data.api.LikedGenre?>(null) }
     var playedGenre by remember(p.uri) { mutableStateOf<com.music.spotui.data.api.LikedGenre?>(null) }
-    val genreState = com.music.spotui.ui.components.rememberLikedGenres(if (p.type == "liked" && p.complete) all else emptyList())
+    val genreState = com.music.spotui.ui.components.rememberLikedGenres(if (settled && p.type == "liked" && p.complete) all else emptyList())
     val playTracks = remember(all, selectedGenre, genreState.byArtist) {
         if (p.type == "liked") com.music.spotui.data.api.LikedGenres.filter(all, selectedGenre, genreState.byArtist) else all
     }
@@ -1820,13 +1821,14 @@ private fun TrackSortButton(sort: TrackOrder, onSort: (TrackOrder) -> Unit) {
 @OptIn(com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi::class)
 @Composable
 private fun SimilarAlbums(navController: NavController, firstTrackId: String, albumUri: String) {
+    val settled by com.music.spotui.ui.navigation.LocalPageSettled.current
     val initial = androidx.compose.runtime.remember(firstTrackId, albumUri) {
         com.music.spotui.data.api.SessionScreenCache.cachedSimilarAlbums(firstTrackId)
             ?.filter { it.uri != albumUri }
             ?: emptyList()
     }
-    val albums by androidx.compose.runtime.produceState(initial, firstTrackId, albumUri) {
-        if (firstTrackId.isBlank() || com.music.spotui.data.api.SessionScreenCache.cachedSimilarAlbums(firstTrackId) != null) return@produceState
+    val albums by androidx.compose.runtime.produceState(initial, firstTrackId, albumUri, settled) {
+        if (!settled || firstTrackId.isBlank() || com.music.spotui.data.api.SessionScreenCache.cachedSimilarAlbums(firstTrackId) != null) return@produceState
         value = com.music.spotui.data.api.SessionScreenCache.similarAlbums(firstTrackId).filter { it.uri != albumUri }
     }
     if (albums.isEmpty()) return

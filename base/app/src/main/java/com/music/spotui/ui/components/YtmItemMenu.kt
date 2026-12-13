@@ -224,7 +224,7 @@ internal fun HomeItemMenu(item: HomeItem, navController: androidx.navigation.Nav
     val entry = item.asLibraryEntry()
     if (entry.uri.startsWith("ytmusic:")) YtmItemMenu(entry, onDismiss, song = (item as? HomeItem.Song)?.song, onOpen = onOpen, navController = navController)
     else if (item is HomeItem.Song) com.music.spotui.ui.immersive.sheets.ImmersiveSongOptionsSheet(item.song, navController, LocalContext.current, onDismiss)
-    else com.music.spotui.ui.screens.LibraryItemSheet(entry, onDismiss, onChanged = {})
+    else com.music.spotui.ui.screens.LibraryItemSheet(entry, onDismiss, onChanged = {}, allowPin = false)
 }
 
 @Composable

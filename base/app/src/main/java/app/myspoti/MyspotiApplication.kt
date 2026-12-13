@@ -110,6 +110,8 @@ class MyspotiApplication : Application() {
             val api = com.music.spotui.di.Graph.api
             launch { runCatching { api.getLibraryRoot().collect {} } }
             launch { runCatching { api.getLikedPage().collect {} } }
+            // Stagger secondary screen/image preloads so immediate post-launch taps stay 120fps.
+            kotlinx.coroutines.delay(1_500L)
             launch {
                 runCatching {
                     val categories = com.music.spotui.data.api.SessionScreenCache.categories()

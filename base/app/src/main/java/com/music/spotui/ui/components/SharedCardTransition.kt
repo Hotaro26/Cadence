@@ -4,13 +4,10 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -27,22 +24,20 @@ val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { nu
 
 val LocalCardVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
-internal const val CARD_TRANSFORM_MS = 320
+internal const val CARD_TRANSFORM_MS = 220
 
 /**
- * Disabled during bottom-tab switches (Home ↔ Search ↔ Library) so matching items like
- * Liked Songs or pinned playlists do not fly across the screen between tabs.
+ * Scope prefix of the current root tab ("home", "search", "library") so matching items on
+ * different tabs (like Liked Songs on Home vs Library) never match keys across a tab switch,
+ * while keeping [sharedCardBounds] permanently attached (never tearing down click modifiers).
  */
-object SharedCardGate {
-    var enabled by mutableStateOf(true)
-}
+val LocalCardTabScope = compositionLocalOf { "home" }
+
+private val CardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val CardBoundsTransform = BoundsTransform { _, _ ->
-    spring(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = 520f,
-    )
+    tween(durationMillis = CARD_TRANSFORM_MS, easing = CardEasing)
 }
 
 /**
@@ -56,12 +51,13 @@ fun Modifier.sharedCardBounds(
     key: String?,
     cornerRadius: Dp = 8.dp,
 ): Modifier = if (key.isNullOrBlank()) this else composed {
-    if (!CardOpenAnimationPref.on || !SharedCardGate.enabled || rememberReduceMotion()) return@composed this
+    if (!CardOpenAnimationPref.on || rememberReduceMotion()) return@composed this
     val sharedScope = LocalSharedTransitionScope.current ?: return@composed this
     val visibilityScope = LocalCardVisibilityScope.current ?: return@composed this
+    val scopedKey = "${LocalCardTabScope.current}:$key"
     with(sharedScope) {
         this@composed.sharedBounds(
-            sharedContentState = rememberSharedContentState(key = key),
+            sharedContentState = rememberSharedContentState(key = scopedKey),
             animatedVisibilityScope = visibilityScope,
             boundsTransform = CardBoundsTransform,
             resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Crop, Alignment.TopCenter),

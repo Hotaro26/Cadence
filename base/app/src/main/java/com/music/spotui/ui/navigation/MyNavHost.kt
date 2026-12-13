@@ -71,10 +71,14 @@ fun MyNavHost(
     val immersiveState = androidx.compose.runtime.rememberUpdatedState(isImmersive())
     val reduceState = androidx.compose.runtime.rememberUpdatedState(com.music.spotui.ui.look.rememberReduceMotion())
     val cardAnimState = androidx.compose.runtime.rememberUpdatedState(com.music.spotui.data.preferences.CardOpenAnimationPref.on)
+    val activeTabScope = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("home") }
 
     com.music.spotui.ui.components.ArtistChooserHost()
     SharedTransitionLayout {
-        androidx.compose.runtime.CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalSharedTransitionScope provides this,
+            LocalRootTabScope provides activeTabScope.value,
+        ) {
     NavHost(
         navController = navHostController,
         startDestination = startDestination,
@@ -84,8 +88,8 @@ fun MyNavHost(
         // their 0.1-0.2 s: the owner's call, a page change read as a hard block without them.
         // The Immersive look pushes pages like a navigation stack (ImmersiveMotion.Pages).
         enterTransition = {
+            targetState.destination.route?.takeIf { it in tabRoutes }?.let { activeTabScope.value = it }
             val isTab = isTabSwitch(initialState, targetState)
-            com.music.spotui.ui.components.SharedCardGate.enabled = !isTab
             when {
                 reduceState.value -> EnterTransition.None
                 isTab -> tabPopEnter()
@@ -105,8 +109,8 @@ fun MyNavHost(
             }
         },
         popEnterTransition = {
+            targetState.destination.route?.takeIf { it in tabRoutes }?.let { activeTabScope.value = it }
             val isTab = isTabSwitch(initialState, targetState)
-            com.music.spotui.ui.components.SharedCardGate.enabled = !isTab
             when {
                 reduceState.value -> EnterTransition.None
                 isTab -> tabPopEnter()
@@ -382,22 +386,22 @@ private fun NavBackStackEntry.isCardDetail(): Boolean {
 }
 
 private fun cardOpenEnter(): EnterTransition =
-    fadeIn(tween(160, easing = Decelerate))
+    fadeIn(tween(140, easing = Decelerate))
 
 private fun cardBackdropExit(): ExitTransition =
     scaleOut(
-        targetScale = 0.95f,
+        targetScale = 0.94f,
         animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Standard),
-    ) + fadeOut(tween(180, easing = Accelerate))
+    ) + fadeOut(tween(150, easing = Accelerate))
 
 private fun cardBackdropPopEnter(): EnterTransition =
     scaleIn(
-        initialScale = 0.95f,
+        initialScale = 0.94f,
         animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Decelerate),
-    ) + fadeIn(tween(200, easing = Decelerate))
+    ) + fadeIn(tween(160, easing = Decelerate))
 
 private fun cardCloseExit(): ExitTransition =
-    fadeOut(tween(160, easing = Accelerate))
+    fadeOut(tween(140, easing = Accelerate))
 
 private fun detailSharedKey(entry: NavBackStackEntry): String? {
     val route = entry.destination.route ?: return null
@@ -480,6 +484,8 @@ private fun navPopExit(from: NavBackStackEntry, to: NavBackStackEntry): ExitTran
 }
 
 /** A destination on an opaque background, so sliding pages never show through each other. */
+private val LocalRootTabScope = androidx.compose.runtime.compositionLocalOf { "home" }
+
 private fun NavGraphBuilder.page(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
@@ -502,9 +508,11 @@ private fun NavGraphBuilder.page(
         label = "pageFade",
     ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
     val alpha = androidx.compose.runtime.remember(fade) { { fade?.value ?: 1f } }
+    val tabScope = entry.destination.route?.takeIf { it in tabRoutes } ?: LocalRootTabScope.current
     androidx.compose.runtime.CompositionLocalProvider(
         LocalPageSettled provides settled,
         LocalCardVisibilityScope provides scope,
+        com.music.spotui.ui.components.LocalCardTabScope provides tabScope,
         com.music.spotui.ui.immersive.shell.backdrop.backdrops.LocalBackdropSourceAlpha provides alpha,
     ) {
         // Large windows: detail pages (album, playlist, artist, settings…) keep a readable width,

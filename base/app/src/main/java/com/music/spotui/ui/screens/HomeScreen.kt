@@ -485,12 +485,12 @@ private fun HomeShortcutGrid(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 4.dp)
-                            .pressable(0.96f, onPressHint = { prefetchHomeItem(item) }, onLongClick = { onMenu(item) }) { onHomeItemClick(navController, item) }
                             .weight(1f)
                             .height(48.dp)
+                            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 4.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .background(Color(GridBackground.toArgb()))
+                            .pressable(0.98f, onPressHint = { prefetchHomeItem(item) }, onLongClick = { onMenu(item) }) { onHomeItemClick(navController, item) }
                             ,
                     ) {
                         GlideImage(
@@ -580,10 +580,10 @@ private fun HomeFeedCard(
     Column(
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
         modifier = Modifier
-            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 8.dp)
-            .pressable(0.96f, onPressHint = { prefetchHomeItem(item) }, onLongClick = onLongClick) { onClick() }
             .width(150.dp)
             .padding(6.dp)
+            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 8.dp)
+            .pressable(0.98f, onPressHint = { prefetchHomeItem(item) }, onLongClick = onLongClick) { onClick() }
             ,
     ) {
         Box {

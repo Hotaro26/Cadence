@@ -253,9 +253,10 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
     val tapper = rememberTrackTapper()
 
     // The wash behind the header: the cover's second colour, the Classic page's own extraction.
+    val settled by com.music.spotui.ui.navigation.LocalPageSettled.current
     var tintTarget by remember { mutableStateOf(Palette.cachedSecond(p.coverUri) ?: Color(0xFF3A3A3A)) }
-    LaunchedEffect(p.coverUri) {
-        if (p.coverUri.isNotBlank()) Palette().extractSecondColorFromCoverUrl(context, p.coverUri) { tintTarget = it }
+    LaunchedEffect(p.coverUri, settled) {
+        if (settled && p.coverUri.isNotBlank()) Palette().extractSecondColorFromCoverUrl(context, p.coverUri) { tintTarget = it }
     }
     val tint by animateColorAsState(if (isLiked) LikedTint else tintTarget, tween(350), label = "context tint")
 
@@ -277,7 +278,7 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
     // Collaborative playlists, as on the Classic page: the people, leaving, who added what.
     var showMembers by remember { mutableStateOf(false) }
     var leaveAsk by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { com.music.spotui.data.api.ProfileCache.ensure(context) }
+    LaunchedEffect(settled) { if (settled) com.music.spotui.data.api.ProfileCache.ensure(context) }
     val ownPlaylist = com.music.spotui.data.api.ProfileCache.let { cache ->
         cache.name
         cache.id?.let { me -> p.ownerUri == "spotify:user:$me" } == true
@@ -406,7 +407,7 @@ private fun ImmersiveContextContent(navController: NavController, vm: ContextVie
     }
     var selectedGenre by remember(p.uri) { mutableStateOf<com.music.spotui.data.api.LikedGenre?>(null) }
     var playedGenre by remember(p.uri) { mutableStateOf<com.music.spotui.data.api.LikedGenre?>(null) }
-    val genreState = com.music.spotui.ui.components.rememberLikedGenres(if (p.type == "liked" && p.complete) all else emptyList())
+    val genreState = com.music.spotui.ui.components.rememberLikedGenres(if (settled && p.type == "liked" && p.complete) all else emptyList())
     val playTracks = remember(all, selectedGenre, genreState.byArtist) {
         if (p.type == "liked") com.music.spotui.data.api.LikedGenres.filter(all, selectedGenre, genreState.byArtist) else all
     }
@@ -1038,13 +1039,14 @@ private fun TrackSortSheet(sort: TrackOrder, onDismiss: () -> Unit, onSort: (Tra
 /** "More like this" under an album: the catalogue's similar albums, from its first song. */
 @Composable
 private fun SimilarAlbums(navController: NavController, firstTrackId: String, albumUri: String) {
+    val settled by com.music.spotui.ui.navigation.LocalPageSettled.current
     val initial = remember(firstTrackId, albumUri) {
         com.music.spotui.data.api.SessionScreenCache.cachedSimilarAlbums(firstTrackId)
             ?.filter { it.uri != albumUri }
             ?: emptyList()
     }
-    val albums by produceState(initial, firstTrackId, albumUri) {
-        if (firstTrackId.isBlank() || com.music.spotui.data.api.SessionScreenCache.cachedSimilarAlbums(firstTrackId) != null) return@produceState
+    val albums by produceState(initial, firstTrackId, albumUri, settled) {
+        if (!settled || firstTrackId.isBlank() || com.music.spotui.data.api.SessionScreenCache.cachedSimilarAlbums(firstTrackId) != null) return@produceState
         value = com.music.spotui.data.api.SessionScreenCache.similarAlbums(firstTrackId).filter { it.uri != albumUri }
     }
     if (albums.isEmpty()) return

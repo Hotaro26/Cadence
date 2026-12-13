@@ -195,7 +195,6 @@ private class TabNavigation(private val navController: NavHostController, privat
                 navController.navigate(item.route) { launchSingleTop = true }
             }
         } else {
-            com.music.spotui.ui.components.SharedCardGate.enabled = false
             state.value = item.route
             navController.navigate(item.route) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
