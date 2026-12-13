@@ -4,14 +4,13 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -41,12 +40,39 @@ internal const val CARD_TRANSFORM_MS = 260
  */
 val LocalCardTabScope = compositionLocalOf { "home" }
 
-private val CardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val CardBoundsTransform = BoundsTransform { _, _ ->
-    tween(durationMillis = CARD_TRANSFORM_MS, easing = CardEasing)
+    spring(
+        dampingRatio = 0.88f,
+        stiffness = 420f,
+        visibilityThreshold = Rect.VisibilityThreshold,
+    )
 }
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+private class SmoothCardOverlayClip(private val startCorner: Dp) : SharedTransitionScope.OverlayClip {
+    private val path = Path()
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState,
+        bounds: Rect,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Path {
+        val minSideDp = minOf(bounds.width, bounds.height) / density.density
+        val t = ((minSideDp - 48f) / 300f).coerceIn(0f, 1f)
+        val rPx = with(density) { lerp(startCorner, 24.dp, t).toPx() }
+        path.rewind()
+        path.addRoundRect(RoundRect(bounds, CornerRadius(rPx, rPx)))
+        return path
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+private val OverlayClips = java.util.concurrent.ConcurrentHashMap<Float, SmoothCardOverlayClip>()
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+private fun overlayClipFor(cornerRadius: Dp): SmoothCardOverlayClip =
+    OverlayClips.getOrPut(cornerRadius.value) { SmoothCardOverlayClip(cornerRadius) }
 
 /**
  * Attaches Material-style shared bounds (container transform) between a tapped card and its
@@ -55,40 +81,23 @@ private val CardBoundsTransform = BoundsTransform { _, _ ->
  * its full-screen size and GPU-scaled during the morph instead of re-measuring on every frame.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
 fun Modifier.sharedCardBounds(
     key: String?,
     cornerRadius: Dp = 8.dp,
-): Modifier = if (key.isNullOrBlank()) this else composed {
-    if (!CardOpenAnimationPref.on || rememberReduceMotion()) return@composed this
-    val sharedScope = LocalSharedTransitionScope.current ?: return@composed this
-    val visibilityScope = LocalCardVisibilityScope.current ?: return@composed this
+): Modifier {
+    if (key.isNullOrBlank() || !CardOpenAnimationPref.on || rememberReduceMotion()) return this
+    val sharedScope = LocalSharedTransitionScope.current ?: return this
+    val visibilityScope = LocalCardVisibilityScope.current ?: return this
     val scopedKey = "${LocalCardTabScope.current}:$key"
-    val overlayClip = remember(cornerRadius) {
-        object : SharedTransitionScope.OverlayClip {
-            private val path = Path()
-            override fun getClipPath(
-                sharedContentState: SharedTransitionScope.SharedContentState,
-                bounds: Rect,
-                layoutDirection: LayoutDirection,
-                density: Density,
-            ): Path {
-                val minSideDp = minOf(bounds.width, bounds.height) / density.density
-                val t = ((minSideDp - 48f) / 300f).coerceIn(0f, 1f)
-                val rPx = with(density) { lerp(cornerRadius, 24.dp, t).toPx() }
-                path.rewind()
-                path.addRoundRect(RoundRect(bounds, CornerRadius(rPx, rPx)))
-                return path
-            }
-        }
-    }
-    with(sharedScope) {
-        this@composed.sharedBounds(
+    return with(sharedScope) {
+        this@sharedCardBounds.sharedBounds(
             sharedContentState = rememberSharedContentState(key = scopedKey),
             animatedVisibilityScope = visibilityScope,
             boundsTransform = CardBoundsTransform,
             resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(ContentScale.Crop, Alignment.Center),
             zIndexInOverlay = 1f,
-            clipInOverlayDuringTransition = overlayClip,
+            clipInOverlayDuringTransition = overlayClipFor(cornerRadius),
         )
     }
 }

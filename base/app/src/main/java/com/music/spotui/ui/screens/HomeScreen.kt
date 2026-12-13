@@ -500,11 +500,12 @@ private fun HomeShortcutGrid(
                             .pressable(0.98f, onPressHint = { prefetchHomeItem(item) }, onLongClick = { onMenu(item) }) { onHomeItemClick(navController, item) }
                             ,
                     ) {
+                        val sharedKey = homeItemSharedKey(item)
                         GlideImage(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(4.dp))
-                                .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 4.dp),
+                                .sharedCardBounds(sharedKey, cornerRadius = 4.dp),
                             contentScale = ContentScale.Crop,
                             model = item.imageUrl,
                             loading = placeholder(R.drawable.placeholder),

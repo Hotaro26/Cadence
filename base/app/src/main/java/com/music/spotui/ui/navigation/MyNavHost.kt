@@ -481,10 +481,16 @@ private fun pageOut(toLeft: Boolean): ExitTransition =
         fadeOut(tween(FADE_OUT_MS, easing = Accelerate))
 
 private fun tabPopEnter(): EnterTransition =
-    scaleIn(initialScale = 0.94f, animationSpec = tween(150)) + fadeIn(animationSpec = tween(150))
+    scaleIn(
+        initialScale = 0.93f,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
+    ) + fadeIn(animationSpec = tween(160))
 
 private fun tabPopExit(): ExitTransition =
-    scaleOut(targetScale = 0.94f, animationSpec = tween(150)) + fadeOut(animationSpec = tween(150))
+    scaleOut(
+        targetScale = 0.96f,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 500f),
+    ) + fadeOut(animationSpec = tween(120))
 
 private fun navEnter(from: NavBackStackEntry, to: NavBackStackEntry): EnterTransition = when {
     isTabSwitch(from, to) -> fadeIn(tween(TAB_MS, easing = Decelerate))
