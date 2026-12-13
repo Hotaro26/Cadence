@@ -77,9 +77,11 @@ import com.music.spotui.data.entity.withoutPodcastShows
 import com.music.spotui.data.entity.HomeSection
 import com.music.spotui.data.entity.preparedForHome
 import com.music.spotui.ui.components.Loader
+import com.music.spotui.ui.components.homeItemSharedKey
 import com.music.spotui.ui.components.onHomeItemClick
 import com.music.spotui.ui.components.prefetchHomeItem
 import com.music.spotui.ui.components.prefetchHomeShortcuts
+import com.music.spotui.ui.components.sharedCardBounds
 import com.music.spotui.ui.navigation.Routes
 import com.music.spotui.ui.theme.AppBackground
 import com.music.spotui.ui.theme.GridBackground
@@ -482,7 +484,9 @@ private fun HomeShortcutGrid(
                     val isPlaying = playingContext.value.isNotBlank() && playingContext.value == uri
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.pressable(0.96f, onPressHint = { prefetchHomeItem(item) }, onLongClick = { onMenu(item) }) { onHomeItemClick(navController, item) }
+                        modifier = Modifier
+                            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 4.dp)
+                            .pressable(0.96f, onPressHint = { prefetchHomeItem(item) }, onLongClick = { onMenu(item) }) { onHomeItemClick(navController, item) }
                             .weight(1f)
                             .height(48.dp)
                             .clip(RoundedCornerShape(4.dp))
@@ -575,7 +579,9 @@ private fun HomeFeedCard(
     }
     Column(
         horizontalAlignment = if (isArtist) Alignment.CenterHorizontally else Alignment.Start,
-        modifier = Modifier.pressable(0.96f, onPressHint = { prefetchHomeItem(item) }, onLongClick = onLongClick) { onClick() }
+        modifier = Modifier
+            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 8.dp)
+            .pressable(0.96f, onPressHint = { prefetchHomeItem(item) }, onLongClick = onLongClick) { onClick() }
             .width(150.dp)
             .padding(6.dp)
             ,

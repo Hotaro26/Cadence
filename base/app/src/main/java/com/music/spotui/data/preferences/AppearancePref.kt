@@ -128,6 +128,9 @@ object ShowHomeShortcutsPref : TogglePref("show_home_shortcuts", true)
 /** Pin Liked Songs as the first tile in the Home shortcut grid. */
 object PinLikedShortcutPref : TogglePref("pin_liked_shortcut", true)
 
+/** Expand playlists and cards from where you tap when opening and closing. */
+object CardOpenAnimationPref : TogglePref("card_open_animation", true)
+
 /** Use a solid background behind the home top bar (avatar and filter pills) instead of fading. */
 object SolidTopBarPref {
     private const val KEY = "solid_top_bar"

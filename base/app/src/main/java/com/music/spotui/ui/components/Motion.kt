@@ -30,7 +30,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -40,6 +45,23 @@ import androidx.compose.ui.input.pointer.pointerInput
  * Official-app press feedback: the control shrinks a little under the finger and
  * springs back on release, no ripple. Animates only while pressed.
  */
+object CardTransitionOrigin {
+    @Volatile
+    var current: TransformOrigin = TransformOrigin.Center
+        private set
+
+    fun record(coords: LayoutCoordinates?, rootWidth: Int, rootHeight: Int) {
+        if (coords == null || !coords.isAttached || rootWidth <= 0 || rootHeight <= 0) {
+            current = TransformOrigin.Center
+            return
+        }
+        val pos = coords.positionInWindow()
+        val cx = (pos.x + coords.size.width * 0.5f) / rootWidth.toFloat()
+        val cy = (pos.y + coords.size.height * 0.5f) / rootHeight.toFloat()
+        current = TransformOrigin(cx.coerceIn(0.08f, 0.92f), cy.coerceIn(0.08f, 0.92f))
+    }
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.pressable(
     pressedScale: Float = 0.9f,
@@ -49,7 +71,13 @@ fun Modifier.pressable(
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    val coords = remember { androidx.compose.runtime.mutableStateOf<LayoutCoordinates?>(null) }
     val hinted = if (onPressHint == null) Modifier else Modifier.pressHint(onPressHint)
+    val wrappedClick = {
+        CardTransitionOrigin.record(coords.value, view.width, view.height)
+        onClick()
+    }
     val clickMod = if (onLongClick != null) {
         Modifier.combinedClickable(
             interactionSource = source,
@@ -57,7 +85,7 @@ fun Modifier.pressable(
             enabled = enabled,
             role = androidx.compose.ui.semantics.Role.Button,
             onLongClick = onLongClick,
-            onClick = onClick,
+            onClick = wrappedClick,
         )
     } else {
         Modifier.clickable(
@@ -65,10 +93,14 @@ fun Modifier.pressable(
             indication = null,
             enabled = enabled,
             role = androidx.compose.ui.semantics.Role.Button,
-            onClick = onClick,
+            onClick = wrappedClick,
         )
     }
-    hinted.then(pressScale(source, pressedScale)).then(clickMod)
+    this
+        .onGloballyPositioned { coords.value = it }
+        .then(hinted)
+        .then(pressScale(source, pressedScale))
+        .then(clickMod)
 }
 
 /**

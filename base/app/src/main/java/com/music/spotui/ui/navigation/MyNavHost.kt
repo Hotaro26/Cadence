@@ -7,8 +7,15 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.music.spotui.ui.components.LocalCardVisibilityScope
+import com.music.spotui.ui.components.LocalSharedTransitionScope
+import com.music.spotui.ui.components.sharedCardBounds
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -22,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -47,6 +55,7 @@ import com.music.spotui.ui.screens.SearchScreen
 import com.music.spotui.ui.immersive.motion.ImmersiveMotion.Pages as IPages
 import com.music.spotui.ui.immersive.motion.ImmersiveMotion.PageFade as IFade
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MyNavHost(
     navHostController: NavHostController,
@@ -59,8 +68,11 @@ fun MyNavHost(
     // transitions keep the same lambdas, so a switch never rebuilds the graph (or the back stack).
     val immersiveState = androidx.compose.runtime.rememberUpdatedState(isImmersive())
     val reduceState = androidx.compose.runtime.rememberUpdatedState(com.music.spotui.ui.look.rememberReduceMotion())
+    val cardAnimState = androidx.compose.runtime.rememberUpdatedState(com.music.spotui.data.preferences.CardOpenAnimationPref.on)
 
     com.music.spotui.ui.components.ArtistChooserHost()
+    SharedTransitionLayout {
+        androidx.compose.runtime.CompositionLocalProvider(LocalSharedTransitionScope provides this) {
     NavHost(
         navController = navHostController,
         startDestination = startDestination,
@@ -69,10 +81,38 @@ fun MyNavHost(
         // from the bottom (see navEnter). The fades put a page in an offscreen layer for
         // their 0.1-0.2 s: the owner's call, a page change read as a hard block without them.
         // The Immersive look pushes pages like a navigation stack (ImmersiveMotion.Pages).
-        enterTransition = { if (immersiveState.value) IPages.enter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else navEnter(initialState, targetState) },
-        exitTransition = { if (immersiveState.value) IPages.exit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else navExit(initialState, targetState) },
-        popEnterTransition = { if (immersiveState.value) IPages.popEnter(reduceState.value)(this) else if (reduceState.value) EnterTransition.None else navPopEnter(initialState, targetState) },
-        popExitTransition = { if (immersiveState.value) IPages.popExit(reduceState.value)(this) else if (reduceState.value) ExitTransition.None else navPopExit(initialState, targetState) },
+        enterTransition = {
+            when {
+                reduceState.value -> EnterTransition.None
+                cardAnimState.value && targetState.isCardDetail() -> cardOpenEnter()
+                immersiveState.value -> IPages.enter(false)(this)
+                else -> navEnter(initialState, targetState)
+            }
+        },
+        exitTransition = {
+            when {
+                reduceState.value -> ExitTransition.None
+                cardAnimState.value && targetState.isCardDetail() -> cardBackdropExit()
+                immersiveState.value -> IPages.exit(false)(this)
+                else -> navExit(initialState, targetState)
+            }
+        },
+        popEnterTransition = {
+            when {
+                reduceState.value -> EnterTransition.None
+                cardAnimState.value && initialState.isCardDetail() -> cardBackdropPopEnter()
+                immersiveState.value -> IPages.popEnter(false)(this)
+                else -> navPopEnter(initialState, targetState)
+            }
+        },
+        popExitTransition = {
+            when {
+                reduceState.value -> ExitTransition.None
+                cardAnimState.value && initialState.isCardDetail() -> cardCloseExit()
+                immersiveState.value -> IPages.popExit(false)(this)
+                else -> navPopExit(initialState, targetState)
+            }
+        },
     ){
         page(Routes.Home.route){
             if (isImmersive()) com.music.spotui.ui.immersive.screens.ImmersiveHomeScreen(navHostController) else HomeScreen(navHostController)
@@ -296,6 +336,8 @@ fun MyNavHost(
             }
         }
     }
+    }
+    }
 }
 
 private val tabRoutes = setOf(Routes.Home.route, Routes.Search.route, Routes.Library.route)
@@ -305,6 +347,67 @@ private val sheetRoutes = setOf(Routes.Player.route, Routes.Queue.route)
 private fun isTabSwitch(from: NavBackStackEntry, to: NavBackStackEntry) =
     from.destination.route in tabRoutes && to.destination.route in tabRoutes
 private fun NavBackStackEntry.isSheet() = destination.route in sheetRoutes
+
+private val cardRoutePrefixes = listOf(
+    Routes.Album.route,
+    Routes.Playlist.route,
+    Routes.Liked.route,
+    Routes.Artist.route,
+    Routes.ArtistReleases.route,
+    Routes.Show.route,
+    Routes.Episode.route,
+    Routes.Category.route,
+    Routes.Folder.route,
+    Routes.LocalPlaylist.route,
+    "ytmbrowse",
+    LIKED_BY_ARTIST_ROUTE,
+)
+
+private fun NavBackStackEntry.isCardDetail(): Boolean {
+    val r = destination.route ?: return false
+    return cardRoutePrefixes.any { r == it || r.startsWith("$it/") || r.startsWith("$it?") }
+}
+
+private fun cardOpenEnter(): EnterTransition =
+    fadeIn(tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Decelerate))
+
+private fun cardBackdropExit(): ExitTransition =
+    scaleOut(
+        targetScale = 0.94f,
+        animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Standard),
+    ) + fadeOut(tween(240, easing = Accelerate))
+
+private fun cardBackdropPopEnter(): EnterTransition =
+    scaleIn(
+        initialScale = 0.94f,
+        animationSpec = tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS, easing = Decelerate),
+    ) + fadeIn(tween(260, easing = Decelerate))
+
+private fun cardCloseExit(): ExitTransition =
+    fadeOut(tween(com.music.spotui.ui.components.CARD_TRANSFORM_MS - 40, easing = Accelerate))
+
+private fun detailSharedKey(entry: NavBackStackEntry): String? {
+    val route = entry.destination.route ?: return null
+    val args = entry.arguments
+    return when {
+        route == Routes.Liked.route -> "liked"
+        route.startsWith("${Routes.Playlist.route}/") ->
+            args?.getString("pId")?.takeIf { it.isNotBlank() }?.let { "playlist:${it.substringAfterLast(':')}" }
+        route.startsWith("${Routes.Album.route}/") ->
+            args?.getString("albumId")?.takeIf { it.isNotBlank() }?.let { "album:${it.substringAfterLast(':')}" }
+        route.startsWith("${Routes.Artist.route}/") ->
+            args?.getString("artistId")?.takeIf { it.isNotBlank() }?.let { "artist:${it.substringAfterLast(':')}" }
+        route.startsWith("${Routes.Show.route}/") ->
+            args?.getString("sId")?.takeIf { it.isNotBlank() }?.let { "show:${it.substringAfterLast(':')}" }
+        route.startsWith("${Routes.Category.route}/") ->
+            args?.getString("genre")?.takeIf { it.isNotBlank() }?.let { "category:$it" }
+        route.startsWith("${Routes.Folder.route}/") ->
+            args?.getString("uri")?.takeIf { it.isNotBlank() }?.let { "folder:$it" }
+        route.startsWith("${Routes.LocalPlaylist.route}/") ->
+            args?.getString("id")?.takeIf { it.isNotBlank() }?.let { "local-playlist:$it" }
+        else -> null
+    }
+}
 
 // Material 3 emphasized curves: quick start, long soft landing (and the reverse to leave).
 internal val Decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
@@ -381,6 +484,7 @@ private fun NavGraphBuilder.page(
     val alpha = androidx.compose.runtime.remember(fade) { { fade?.value ?: 1f } }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalPageSettled provides settled,
+        LocalCardVisibilityScope provides scope,
         com.music.spotui.ui.immersive.shell.backdrop.backdrops.LocalBackdropSourceAlpha provides alpha,
     ) {
         // Large windows: detail pages (album, playlist, artist, settings…) keep a readable width,
@@ -397,7 +501,9 @@ private fun NavGraphBuilder.page(
             animationSpec = androidx.compose.animation.core.tween(180),
             label = "wallpaperCover",
         )
+        val detailKey = detailSharedKey(entry)
         Box(Modifier.fillMaxSize()
+            .then(if (detailKey != null) Modifier.sharedCardBounds(detailKey, cornerRadius = 0.dp) else Modifier)
             .then(if (fade == null) Modifier else Modifier.graphicsLayer { this.alpha = fade.value })
             .background(pageCover.copy(alpha = coverAlpha))) {
             Box(

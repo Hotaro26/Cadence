@@ -27,6 +27,7 @@ class MyspotiApplication : Application() {
         app.myspoti.power.EnergySettings.init(this)
         // Spotify session (hidden Web Player + API), caches, downloads, data saver.
         com.music.spotui.data.MediaCacheStartup.prepareSession(this)
+        installGlideOkHttp()
         Graph.init(this)
         SongPlayer.attachEngine(Graph.currentSongState)
         // Headphones or Bluetooth gone: pause rather than play on the speaker.
@@ -63,6 +64,25 @@ class MyspotiApplication : Application() {
      * account becomes the active one, its streaming level goes to the player and each extension
      * hears its settings as that account has them.
      */
+    private fun installGlideOkHttp() {
+        runCatching {
+            val client = okhttp3.OkHttpClient.Builder()
+                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .dns { hostname ->
+                    // Prefer IPv4 first on dual-stack cellular networks where IPv6 routes stall with status -1.
+                    okhttp3.Dns.SYSTEM.lookup(hostname).sortedBy { it is java.net.Inet6Address }
+                }
+                .build()
+            com.bumptech.glide.Glide.get(this).registry.replace(
+                com.bumptech.glide.load.model.GlideUrl::class.java,
+                java.io.InputStream::class.java,
+                com.bumptech.glide.integration.okhttp3.OkHttpUrlLoader.Factory(client),
+            )
+        }.onFailure { AppLog.d("glide: okhttp install failed: ${it.message}") }
+    }
+
     private fun followAccount() {
         if (!app.myspoti.host.android.MyspotiRuntime.isStarted) return
         val ctx = this

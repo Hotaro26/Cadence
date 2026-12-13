@@ -1127,6 +1127,10 @@ private fun DisplayPage(open: (SettingsPage) -> Unit, back: () -> Unit) {
                     onChecked = { com.music.spotui.data.preferences.PinLikedShortcutPref.set(ctx, it) }, detail = "Keep Liked Songs in the first shortcut slot on Home")
             }
             row {
+                ImmersiveSwitchRow("Card open & close animation", checked = com.music.spotui.data.preferences.CardOpenAnimationPref.on,
+                    onChecked = { com.music.spotui.data.preferences.CardOpenAnimationPref.set(ctx, it) }, detail = "Expand playlists, albums, and cards from where you tap")
+            }
+            row {
                 ImmersiveSwitchRow(stringResource(R.string.settings_system_font_title), checked = com.music.spotui.data.preferences.AppFontPref.system,
                     onChecked = { com.music.spotui.data.preferences.AppFontPref.set(ctx, it) }, detail = stringResource(R.string.settings_system_font_detail))
             }

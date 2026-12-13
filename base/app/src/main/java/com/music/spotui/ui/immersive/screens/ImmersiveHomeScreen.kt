@@ -63,8 +63,10 @@ import com.music.spotui.di.Graph
 import com.music.spotui.di.SongPlayer
 import com.music.spotui.ui.components.onHomeItemClick
 import com.music.spotui.ui.components.prefetchHomeItem
+import com.music.spotui.ui.components.homeItemSharedKey
 import com.music.spotui.ui.components.prefetchHomeShortcuts
 import com.music.spotui.ui.components.pressHint
+import com.music.spotui.ui.components.sharedCardBounds
 import com.music.spotui.ui.immersive.Immersive
 import com.music.spotui.ui.immersive.components.ImmersiveCover
 import com.music.spotui.ui.immersive.components.ImmersiveLargeAlbumCard
@@ -390,7 +392,7 @@ private fun HeroSection(navController: NavController, section: HomeSection, play
                         imageUrl = item.imageUrl,
                         onClick = { onHomeItemClick(navController, item) },
                         onLongClick = { onMenu(item) },
-                        modifier = Modifier.width(cardWidth).pressHint(hint),
+                        modifier = Modifier.width(cardWidth).sharedCardBounds(homeItemSharedKey(item), cornerRadius = 14.dp).pressHint(hint),
                         playing = item.isPlayingIn(playingContext.value),
                     )
                 }
@@ -414,6 +416,7 @@ private fun ShelfSection(navController: NavController, section: HomeSection, pla
                 onClick = { onHomeItemClick(navController, item) },
                 onLongClick = { onMenu(item) },
                 modifier = Modifier.width(com.music.spotui.ui.immersive.components.ImmersiveShelfCardWidth)
+                    .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 10.dp)
                     .pressHint(hint),
                 round = item is HomeItem.Artist,
                 playing = item.isPlayingIn(playingContext.value),
@@ -443,6 +446,7 @@ internal fun ShortcutGrid(navController: NavController, items: List<HomeItem>, p
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
+                            .sharedCardBounds(homeItemSharedKey(item), cornerRadius = 8.dp)
                             .pressHint { prefetchHomeItem(item) }
                             .immersiveClickable(onClick = { onHomeItemClick(navController, item) }, onLongClick = onMenu?.let { menu -> { menu(item) } })
                             .clip(Immersive.CoverMedium)

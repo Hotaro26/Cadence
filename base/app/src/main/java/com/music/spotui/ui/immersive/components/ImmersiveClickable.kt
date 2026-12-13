@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -41,7 +43,10 @@ fun Modifier.immersiveClickable(
         label = "immersiveClickableScale",
     )
     val haptics = LocalHapticFeedback.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val coords = remember { androidx.compose.runtime.mutableStateOf<LayoutCoordinates?>(null) }
     this
+        .onGloballyPositioned { coords.value = it }
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
@@ -53,7 +58,10 @@ fun Modifier.immersiveClickable(
             indication = null,
             enabled = enabled,
             role = role,
-            onClick = onClick,
+            onClick = {
+                com.music.spotui.ui.components.CardTransitionOrigin.record(coords.value, view.width, view.height)
+                onClick()
+            },
             onLongClick = onLongClick?.let { long ->
                 {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)

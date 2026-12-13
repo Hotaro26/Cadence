@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -189,7 +190,12 @@ class Bridge(private val host: BridgeHost, scope: CoroutineScope, val clock: () 
      * it, written in its log line (a play's origin).
      */
     suspend fun call(method: String, args: JsonObject = JsonObject(emptyMap()), timeoutMs: Long = 20_000, quiet: Boolean = false, label: String? = null): JsonElement {
-        if (!_ready.value) onCallUnready?.invoke()
+        if (!_ready.value) {
+            onCallUnready?.invoke()
+            if (method != "bridge.version" && !gone) {
+                withTimeoutOrNull(minOf(timeoutMs, 15_000L)) { _ready.first { it || gone } }
+            }
+        }
         if (!quiet) host.commandComing()
         // The page is reloading: nothing would answer, the call would only wait for its timeout.
         val page = pagesGone

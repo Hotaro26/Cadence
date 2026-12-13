@@ -177,6 +177,7 @@ class NativeEngine(
         private set
     private var connectionId = ""
     private var seq = 1
+    private var rejectedStateId: String? = null
     private var formatFilter = 0L
     private var sessionId = ""
     private var volume = config.initialVolume
@@ -1147,6 +1148,7 @@ class NativeEngine(
         machineId: String?, stateId: String?, paused: Boolean, sub: Bodies.SubState?, previousPosition: Long?,
         debugSource: String, stats: JsonObject? = null, applyAnswer: Boolean = true,
     ) {
+        if (stateId != null && stateId == rejectedStateId && debugSource != "before_track_load" && debugSource != "state_clear") return
         val body = Bodies.state(++seq, machineId, stateId, paused, sub, previousPosition, debugSource, stats)
         val r = try {
             sp.send(
@@ -1155,11 +1157,13 @@ class NativeEngine(
             )
         } catch (e: EngineException.HttpStatus) {
             if (e.status in 400..499 && e.status != 401 && e.status != 429) {
+                if (e.status == 400 && stateId != null) rejectedStateId = stateId
                 emit(EngineEvent.Failure("state $debugSource refused (${e.status}): ${e.body.take(160)}"))
                 return
             }
             throw e
         }
+        if (stateId != null && stateId == rejectedStateId) rejectedStateId = null
         emit(EngineEvent.StateReported(debugSource, sub?.position))
         if (!applyAnswer) return
         val next = runCatching { EngineJson.decodeFromString(PutStateResponse.serializer(), r.text()) }.getOrNull() ?: return

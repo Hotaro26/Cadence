@@ -95,8 +95,9 @@ internal object Bodies {
             put("paused", paused)
         }
         if (sub != null) putJsonObject("sub_state") {
+            val safePos = if (sub.duration > 0L) sub.position.coerceIn(0L, sub.duration) else sub.position.coerceAtLeast(0L)
             put("playback_speed", sub.speed)
-            put("position", sub.position)
+            put("position", safePos)
             put("duration", sub.duration)
             put("media_type", "AUDIO")
             put("bitrate", sub.bitrate)
@@ -104,7 +105,7 @@ internal object Bodies {
             put("format", sub.format)
             put("is_video_on", false)
         }
-        if (previousPosition != null) put("previous_position", previousPosition)
+        if (previousPosition != null) put("previous_position", previousPosition.coerceAtLeast(0L))
         if (playbackStats != null) put("playback_stats", playbackStats)
         put("debug_source", debugSource)
     }
