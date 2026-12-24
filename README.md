@@ -143,3 +143,4 @@ If you enjoy using **Cadence**, please consider giving the repository a **Star**
 ## License
 
 Cadence is free software licensed under the **GNU General Public License v3.0 (GPL-3.0)** &mdash; see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details and upstream credits.
+
