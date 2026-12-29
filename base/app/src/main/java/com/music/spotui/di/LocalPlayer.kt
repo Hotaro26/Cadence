@@ -78,6 +78,7 @@ object LocalPlayer {
         // the main player has them and the fade follows its play state.
         .setAudioAttributes(audioAttributes, main && managesAudioFocus)
         .setHandleAudioBecomingNoisy(main)
+        .setWakeMode(if (main) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
         // Downloaded songs are encrypted files: the player reads them through the decrypting source.
         // An extension's songs go through the media cache (see ExtStreamCache).
         .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
@@ -1225,8 +1226,8 @@ object LocalPlayer {
         if (own > 0) a.removeMediaItems(0, own)
         a.repeatMode = Player.REPEAT_MODE_OFF
         // The focus moves with the main role: given up by the old player first, so it does not pause.
-        a.setAudioAttributes(audioAttributes, false); a.setHandleAudioBecomingNoisy(false)
-        d.setAudioAttributes(audioAttributes, managesAudioFocus); d.setHandleAudioBecomingNoisy(true)
+        a.setAudioAttributes(audioAttributes, false); a.setHandleAudioBecomingNoisy(false); a.setWakeMode(C.WAKE_MODE_NONE)
+        d.setAudioAttributes(audioAttributes, managesAudioFocus); d.setHandleAudioBecomingNoisy(true); d.setWakeMode(C.WAKE_MODE_NETWORK)
         mainListener = listenerFor(d).also(d::addListener)
         exo = d
         outgoing = a

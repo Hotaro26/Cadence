@@ -1065,7 +1065,8 @@ class NativeEngine(
         val next = resolved?.first
         val nextState = resolved?.second
         val nextTrack = resolved?.third
-        finalize(p, "trackdone", nextState?.id, shownPosition, keepMachine = true)
+        runCatching { finalize(p, "trackdone", nextState?.id, shownPosition, keepMachine = true) }
+            .onFailure { emit(EngineEvent.Failure("finalize of ${p.track.metadata.uri}: ${it.message}")) }
         current = null
         if (next == null || nextState == null || nextTrack == null) {
             takeLookahead()

@@ -161,4 +161,17 @@ class MirrorModeTest {
         rig.engine.setMuted(true)
         assertEquals("muted true", rig.player.calls.last())
     }
+
+    @Test
+    fun track_end_loads_next_song_even_when_finalize_fails() = runTest {
+        val rig = Rig(backgroundScope)
+        rig.start()
+        rig.engine.handleDealerFrame(rig.replaceState(2, paused = false, seekTo = 0))
+        rig.engine.handlePlayerEvent(PlayerEvent.Playing(0))
+        rig.playFor(0, 1_000)
+        // Transient server/network failure during finalize must not strand playback between tracks.
+        rig.http.failNext("/melody/v1/msg/batch", 500, times = 3)
+        rig.engine.handlePlayerEvent(PlayerEvent.Ended(153_889))
+        assertEquals(rig.trackUriOf(rig.advanceOf(2)), rig.player.loaded?.trackUri)
+    }
 }

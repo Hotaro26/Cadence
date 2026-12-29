@@ -250,10 +250,20 @@ class Media3DrmPlayer(
 
     override fun load(media: PlayableMedia, positionMs: Long, playWhenReady: Boolean, licence: LicenceChannel) {
         loadsPending.incrementAndGet()
-        enqueue { try { loadNow(media, positionMs, playWhenReady, licence) } finally { loadsPending.decrementAndGet() } }
+        enqueue {
+            var loadedItem: CdnItem? = null
+            try {
+                loadedItem = loadNow(media, positionMs, playWhenReady, licence)
+            } finally {
+                if (loadsPending.decrementAndGet() == 0 && loadedItem != null) {
+                    val readyItem = loadedItem
+                    handler.post { syncLoadedState(readyItem) }
+                }
+            }
+        }
     }
 
-    private suspend fun loadNow(media: PlayableMedia, positionMs: Long, playWhenReady: Boolean, licence: LicenceChannel) {
+    private suspend fun loadNow(media: PlayableMedia, positionMs: Long, playWhenReady: Boolean, licence: LicenceChannel): CdnItem {
         this.licence = licence
         val item = items.getOrPut(uriOf(media)) { CdnItem(media, http, log) }
         // For a cold item, let the data source own the startup request. Starting a competing
@@ -276,10 +286,11 @@ class Media3DrmPlayer(
             initialBufferingMs = 0; stallStartMs = 0; stalls = 0; stalledMs = 0; maxStalledMs = 0; seekStartMs = 0; seekRebufferingMs = 0
             loadAtMs = System.currentTimeMillis()
             item.loadedAtMs = loadAtMs
-            val alreadyCurrent = positionMs == 0L && exo.playbackState != Player.STATE_IDLE &&
+            val activeExo = exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_BUFFERING
+            val alreadyCurrent = positionMs == 0L && activeExo && exo.currentMediaItemIndex > 0 &&
                 exo.currentMediaItem?.mediaId == media.fileId
-            val queuedNext = !alreadyCurrent && positionMs == 0L && exo.mediaItemCount > 1 &&
-                exo.getMediaItemAt(1).mediaId == media.fileId
+            val queuedNext = !alreadyCurrent && positionMs == 0L && activeExo && exo.currentMediaItemIndex == 0 &&
+                exo.mediaItemCount > 1 && exo.getMediaItemAt(1).mediaId == media.fileId
             when {
                 alreadyCurrent -> {
                     if (exo.currentMediaItemIndex > 0) exo.removeMediaItem(0)
@@ -304,6 +315,19 @@ class Media3DrmPlayer(
             // into the manager's keep-alive (5 min), which the held prepare() keeps across switches.
             preloads.remove(media.fileId)?.let { s -> releaseOnPlayback(s) }
         }
+        return item
+    }
+
+    /** Re-syncs Loaded/Playing/ticker when a gapless transition kept ExoPlayer READY across loadNow(). */
+    private fun syncLoadedState(item: CdnItem) {
+        if (released || current !== item || loadsPending.get() != 0) return
+        if (exo.playbackState == Player.STATE_READY && !loadedSent) {
+            loadedSent = true
+            initialBufferingMs = System.currentTimeMillis() - item.loadedAtMs
+            emit(PlayerEvent.Loaded(exo.duration.takeIf { it != C.TIME_UNSET } ?: item.media.durationMs))
+            seeked()
+        }
+        evaluate()
     }
 
     override fun preload(media: PlayableMedia, licence: LicenceChannel) {
@@ -323,8 +347,9 @@ class Media3DrmPlayer(
                 if (preloads.containsKey(media.fileId)) return@withContext
                 val session = withContext(Handler(exo.playbackLooper).asCoroutineDispatcher()) { drm.acquireSession(null, format) }
                 if (session != null) preloads[media.fileId] = session
-                if (current != null && exo.playbackState != Player.STATE_IDLE &&
-                    exo.currentMediaItem?.mediaId != media.fileId
+                if (current != null && exo.currentMediaItemIndex == 0 &&
+                    (exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_BUFFERING) &&
+                    current?.media?.fileId != media.fileId && exo.currentMediaItem?.mediaId != media.fileId
                 ) {
                     while (exo.mediaItemCount > 1) exo.removeMediaItem(exo.mediaItemCount - 1)
                     exo.addMediaSource(sources.createMediaSource(MediaItem.Builder().setUri(item.uri).setMediaId(media.fileId).build()))

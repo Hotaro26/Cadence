@@ -80,6 +80,7 @@ class HiddenPageHost(
     @SuppressLint("SetJavaScriptEnabled")
     private fun create(): WebView = AwakeWebView(android.content.MutableContextWrapper(appContext)).apply {
         setAwake(audibleView)
+        applyRendererPriority(this)
         useProfile(this)
         settings.apply {
             javaScriptEnabled = true
@@ -198,12 +199,25 @@ class HiddenPageHost(
      */
     private var audibleView = false
 
+    private fun applyRendererPriority(view: WebView) {
+        runCatching {
+            view.setRendererPriorityPolicy(
+                if (audibleView) WebView.RENDERER_PRIORITY_IMPORTANT else WebView.RENDERER_PRIORITY_BOUND,
+                false,
+            )
+        }
+    }
+
     /** Audible account playback needs an attached, visible media view; it occupies only one pixel. */
     fun setPlaybackVisible(on: Boolean) = main.post {
         if (audibleView == on) return@post
         audibleView = on
         (_view as? AwakeWebView)?.setAwake(on)
-        _view?.let { v -> v.visibility = if (on) View.VISIBLE else View.INVISIBLE; v.alpha = if (on) 0.01f else 1f }
+        _view?.let { v ->
+            applyRendererPriority(v)
+            v.visibility = if (on) View.VISIBLE else View.INVISIBLE
+            v.alpha = if (on) 0.01f else 1f
+        }
     }
 
     fun attach(container: ViewGroup) = main.post {
@@ -212,6 +226,7 @@ class HiddenPageHost(
         (v.parent as? ViewGroup)?.removeView(v)
         container.addView(v, ViewGroup.LayoutParams(1, 1))
         (v as? AwakeWebView)?.setAwake(audibleView)
+        applyRendererPriority(v)
         v.visibility = if (audibleView) View.VISIBLE else View.INVISIBLE
         v.alpha = if (audibleView) 0.01f else 1f
         v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS

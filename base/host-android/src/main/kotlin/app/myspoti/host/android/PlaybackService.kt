@@ -914,7 +914,7 @@ class PlaybackService : MediaBrowserServiceCompat() {
             // it was the whole state, artwork and notification included, every 10 s.
             val now = android.os.SystemClock.elapsedRealtime()
             val shown = published
-            if (shown != null && shown.sameAs(info)) {
+            if (shown != null && shown.sameAs(info) && (!info.makesSound || svc.foreground)) {
                 if (!info.positionJumpedFrom(shown, now - publishedAt)) return
                 published = info; publishedAt = now
                 svc.applyPlaybackState(info)

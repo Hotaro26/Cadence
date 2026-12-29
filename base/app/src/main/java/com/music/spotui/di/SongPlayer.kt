@@ -4354,7 +4354,7 @@ object SongPlayer {
             playing = isPlaying; positionMs = pos; positionAt = SystemClock.elapsedRealtime(); durationMs = dur
             // Played on here (another device's resume through the Connect mirror): Spotify no longer waits for a play.
             if (isPlaying) spotifyDue = null
-            bufferingState.value = false
+            bufferingState.value = LocalPlayer.isBuffering()
             // A song an extension streams keeps its Spotify uri: its lyrics, Canvas and artists load as for Spotify.
             val uri = if (trackId.isNotBlank()) SPOTIFY_TRACK_PREFIX + trackId else localSpotifyUri(t)?.takeIf { it.startsWith("ytmusic:") } ?: "local:${t.id}"
             val songChanged = _nowPlaying.value.uri != uri

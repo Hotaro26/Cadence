@@ -1,0 +1,275 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional version override for manual dry-run build (e.g. 1.1.4 or 1.1.4-beta.1)"
+        required: false
+        default: ""
+      run_tests:
+        description: "Run unit tests before assembling release APKs"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: base
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify clean git tree
+        working-directory: .
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::Working tree is dirty before build."
+            git status --short
+            exit 1
+          fi
+
+      - name: Prepare version metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RAW_TAG="${GITHUB_REF_NAME}"
+            IS_TAG_RELEASE="true"
+          else
+            IS_TAG_RELEASE="false"
+            INPUT_VER="${{ inputs.version }}"
+            if [ -n "$INPUT_VER" ]; then
+              RAW_TAG="v${INPUT_VER#v}"
+            else
+              DEFAULT_VER="$(sed -n 's/.*orElse("\([^"]*\)").*/\1/p' build.gradle.kts | head -n 1)"
+              DEFAULT_VER="${DEFAULT_VER:-1.1.3}"
+              RAW_TAG="v${DEFAULT_VER%%-*}-beta.${GITHUB_RUN_NUMBER}"
+            fi
+          fi
+
+          VERSION="${RAW_TAG#v}"
+          if [[ ! "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid semantic version '${RAW_TAG}'. Expected vMAJOR.MINOR.PATCH (optional -prerelease)."
+            exit 1
+          fi
+
+          MAJOR="${BASH_REMATCH[1]}"
+          MINOR="${BASH_REMATCH[2]}"
+          PATCH="${BASH_REMATCH[3]}"
+          PRERELEASE="${BASH_REMATCH[4]:-}"
+
+          if [ -n "$PRERELEASE" ]; then
+            IS_PRERELEASE="true"
+            VERSION_CODE="$((1000 + GITHUB_RUN_NUMBER))"
+          else
+            IS_PRERELEASE="false"
+            VERSION_CODE="$((10#$MAJOR * 100000 + 10#$MINOR * 1000 + 10#$PATCH))"
+          fi
+
+          echo "tag=${RAW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "is_tag_release=${IS_TAG_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-37.0 build-tools;36.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure release signing material
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.MYSPOTI_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MYSPOTI_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MYSPOTI_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MYSPOTI_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          IS_TAG="${{ steps.meta.outputs.is_tag_release }}"
+          EXTRA_GRADLE_ARGS=""
+
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            KEYSTORE_PATH="${{ runner.temp }}/cadence-release.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+
+            EFFECTIVE_KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            echo "MYSPOTI_KEYSTORE=${KEYSTORE_PATH}" >> "$GITHUB_ENV"
+            echo "MYSPOTI_KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "MYSPOTI_KEY_ALIAS=${KEY_ALIAS}" >> "$GITHUB_ENV"
+            echo "MYSPOTI_KEY_PASSWORD=${EFFECTIVE_KEY_PASS}" >> "$GITHUB_ENV"
+            echo "has_release_key=true" >> "$GITHUB_OUTPUT"
+          else
+            if [ "$IS_TAG" = "true" ]; then
+              echo "::error::Release signing secrets missing. Set MYSPOTI_KEYSTORE_BASE64, MYSPOTI_KEYSTORE_PASSWORD, MYSPOTI_KEY_ALIAS, and MYSPOTI_KEY_PASSWORD in repository secrets."
+              exit 1
+            fi
+            echo "::warning::Signing secrets not configured; falling back to debug keystore for manual workflow_dispatch dry-run (-PoverDev)."
+            EXTRA_GRADLE_ARGS="-PoverDev"
+            echo "has_release_key=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "extra_gradle_args=${EXTRA_GRADLE_ARGS}" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
+        run: ./gradlew :app:testDebugUnitTest :host-android:testDebugUnitTest :engine:jvmTest :engine-android:testDebugUnitTest :extensions:test :api-spotify:test :host-cdp:test
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadence-test-reports
+          path: |
+            base/**/build/reports/tests/
+            base/**/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Build and collect release APKs
+        run: |
+          ./gradlew assembleRelease :app:collectApks \
+            -PappVersionName="${{ steps.meta.outputs.version }}" \
+            -PappVersionCode="${{ steps.meta.outputs.version_code }}" \
+            ${{ steps.signing.outputs.extra_gradle_args }}
+
+      - name: Verify APKs, git revision, and compute SHA-256 hashes
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR="$(ls -d "${SDK_DIR}/build-tools"/* | sort -V | tail -n 1)"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+          AAPT="${BUILD_TOOLS_DIR}/aapt"
+
+          CHECKSUMS_FILE="${{ runner.temp }}/apk-checksums.txt"
+          : > "$CHECKSUMS_FILE"
+          CERT_SHA256=""
+
+          shopt -s nullglob
+          APKS=(app/build/release-apks/*.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "::error::No release APKs found in base/app/build/release-apks/"
+            exit 1
+          fi
+
+          for apk in "${APKS[@]}"; do
+            echo "=== Verifying $(basename "$apk") ==="
+            VERIFY_OUT="$("$APKSIGNER" verify --verbose --print-certs "$apk")"
+            echo "$VERIFY_OUT"
+
+            if [ -z "$CERT_SHA256" ]; then
+              CERT_SHA256="$(printf '%s\n' "$VERIFY_OUT" | sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' | head -n 1)"
+            fi
+
+            "$AAPT" dump badging "$apk" | grep -E "package: name='com\.hotaro\.cadence'"
+
+            if unzip -l "$apk" | grep -q "META-INF/version-control-info.textproto"; then
+              VCS_INFO="$(unzip -p "$apk" META-INF/version-control-info.textproto | tr -d '\0')"
+              echo "VCS info: $VCS_INFO"
+              if ! printf '%s' "$VCS_INFO" | grep -q "${GITHUB_SHA}"; then
+                echo "::error::Embedded version-control-info SHA mismatch in $(basename "$apk")"
+                exit 1
+              fi
+            fi
+
+            HASH="$(sha256sum "$apk" | awk '{print $1}')"
+            echo "$(basename "$apk") ${HASH}" >> "$CHECKSUMS_FILE"
+            echo "${HASH}  $(basename "$apk")"
+          done
+
+          echo "cert_sha256=${CERT_SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release notes and checksums
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          CERT_SHA256="${{ steps.verify.outputs.cert_sha256 }}"
+          CHECKSUMS_FILE="${{ runner.temp }}/apk-checksums.txt"
+          NOTES_FILE="${{ runner.temp }}/release-notes.md"
+
+          PREVIOUS="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || git describe --tags --abbrev=0 --match "v*" HEAD^ 2>/dev/null || true)"
+
+          {
+            echo "### Changes"
+            if [ -f CHANGELOG.md ]; then
+              SECTION="$(awk -v v="$VERSION" '$0 == "## " v {f=1; next} /^## / && f {exit} f' CHANGELOG.md || true)"
+              if [ -n "$SECTION" ]; then
+                printf '%s\n' "$SECTION"
+              elif [ -n "$PREVIOUS" ]; then
+                git log "${PREVIOUS}..HEAD" --no-merges --pretty=format:"- %s"
+              else
+                git log -n 20 --no-merges --pretty=format:"- %s"
+              fi
+            elif [ -n "$PREVIOUS" ]; then
+              git log "${PREVIOUS}..HEAD" --no-merges --pretty=format:"- %s"
+            else
+              git log -n 20 --no-merges --pretty=format:"- %s"
+            fi
+            echo ""
+            if [ -n "$PREVIOUS" ]; then
+              echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${PREVIOUS}...${TAG}"
+              echo ""
+            fi
+            echo "### Verification Hashes"
+            while read -r apk_name apk_hash; do
+              echo "- ${apk_name}: \`${apk_hash}\`"
+            done < "$CHECKSUMS_FILE"
+            if [ -n "$CERT_SHA256" ]; then
+              echo "- Signing Key SHA-256: \`${CERT_SHA256}\`"
+            fi
+            echo "- Commit: \`${GITHUB_SHA}\`"
+          } > "$NOTES_FILE"
+
+          cat "$NOTES_FILE"
+
+      - name: Upload workflow artifacts (manual dispatch)
+        if: steps.meta.outputs.is_tag_release != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cadence-${{ steps.meta.outputs.version }}-apks
+          path: |
+            base/app/build/release-apks/*.apk
+            ${{ runner.temp }}/release-notes.md
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.is_tag_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ steps.meta.outputs.tag }}
+          files: base/app/build/release-apks/*.apk
+          body_path: ${{ runner.temp }}/release-notes.md
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          generate_release_notes: false
