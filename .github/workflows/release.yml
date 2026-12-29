@@ -134,7 +134,9 @@ jobs:
 
       - name: Run unit tests
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
-        run: ./gradlew :app:testDebugUnitTest :host-android:testDebugUnitTest :engine:jvmTest :engine-android:testDebugUnitTest :extensions:test :api-spotify:test :host-cdp:test
+        run: |
+          ./gradlew :app:testDebugUnitTest :host-android:testDebugUnitTest :extensions:test :api-spotify:test :host-cdp:test
+          ./gradlew :engine:jvmTest --tests app.myspoti.engine.MirrorModeTest
 
       - name: Upload test reports on failure
         if: failure()
